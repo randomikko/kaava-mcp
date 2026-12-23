@@ -116,6 +116,16 @@ describe('emitters', () => {
     expect(shadcnContrastFailures(files['shadcn.css']!)).toEqual([]);
   });
 
+  it.each(['#4f46e5', '#ffd400', '#0f766e', '#ef4444'])('preview: every palette swatch label is readable (%s)', (brandColor) => {
+    const sys = buildSystem({ brandColor });
+    const { base } = layersOf(sys);
+    const hex = (path: string) => (resolveToken(path, [base]).$value as ColorValue).hex;
+    const swatches = [...renderTargets(sys, ['preview'])[0]!.content.matchAll(/class="swatch" style="background:var\(--color-([a-z]+)-(\d+)\);color:var\(--color-([a-z0-9-]+)\)"/g)];
+    expect(swatches).toHaveLength(77);
+    const failures = swatches.filter(([, name, step, label]) => wcag(hex(`palette.${label!.replace('-', '.')}`), hex(`palette.${name}.${step}`)) < 4.5);
+    expect(failures.map((m) => m[0])).toEqual([]);
+  });
+
   it('shadcn: a pill-shaped control does not turn every corner into a pill', () => {
     const pill = buildSystem({ brandColor: '#4f46e5', radius: 'full' });
     const css = renderTargets(pill, ['shadcn'])[0]!.content;
