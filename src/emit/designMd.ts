@@ -212,7 +212,7 @@ The front matter \`components\` are the foreground and background pairings this 
 
 ## Do's and Don'ts
 
-1. **Never hard-code** colors, font sizes, spacing, radii or shadows. Every value comes from a token above.
+1. **Never hard-code** colors, font sizes, spacing, radii or shadows. Every value comes from a token above. Run \`kaava_scan\` on the files you changed to find the ones that slipped through.
 2. **Use semantic colors, not palette steps.** \`var(--color-surface)\`, not \`var(--color-neutral-100)\`. Palette steps do not adapt to dark mode; semantic colors do.
 3. **Pair foregrounds with their background.** Each pairing below is contrast-checked (WCAG 2.2 AA); other combinations are not.
    - On \`bg\`, \`surface\`, \`surface-muted\`: text is \`fg\` or \`fg-muted\`; colored text and links use \`primary-text\`, \`danger-text\`, etc.

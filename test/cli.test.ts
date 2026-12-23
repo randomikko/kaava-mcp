@@ -140,6 +140,21 @@ describe('kaava-mcp command line', () => {
     expect((await kaava('contrast', '#888', '#fff', '--use', 'ui')).code).toBe(0);
   });
 
+  it('scan exits 1 when values are hard-coded, and 0 once they are tokens', async () => {
+    await kaava('init', '--brand', '#4f46e5', '--targets', 'css');
+    await writeFile(path.join(dir, 'app.css'), '.a { background: #4f46e5; padding: 13px }');
+    const dirty = await kaava('scan');
+    expect(dirty.code).toBe(1);
+    expect(dirty.out).toContain('Found 2 hard-coded values in 1 of 1 file');
+    expect(dirty.out).toContain('1:18  #4f46e5  ->  var(--color-primary)');
+    expect((await kaava('scan', '--limit', '1')).out).toContain('… and 1 more.');
+    expect((await kaava('scan', '--exclude', 'app.css')).code).toBe(0);
+
+    await writeFile(path.join(dir, 'app.css'), '.a { background: var(--color-primary); padding: var(--space-3) }');
+    expect(await kaava('scan', 'app.css')).toMatchObject({ code: 0, out: 'No hard-coded values in 1 file.' });
+    expect((await kaava('scan', 'nope')).err).toContain('"nope" does not exist');
+  });
+
   it('styles lists the styles a brief can name', async () => {
     const { code, out } = await kaava('styles');
     expect(code).toBe(0);
@@ -168,6 +183,7 @@ describe('kaava-mcp command line', () => {
       [['emit', 'css', '--frob'], "Unknown option '--frob'"],
       [['tokens', '--mode', 'dim'], '--mode must be one of light, dark'],
       [['contrast', '#000'], 'contrast needs two colors'],
+      [['scan', '--limit', 'all'], '--limit must be a whole number'],
     ];
     for (const [args, message] of cases) {
       const result = await kaava(...args);

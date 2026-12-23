@@ -84,6 +84,7 @@ That writes `kaava.json` plus `tokens.css`, `DESIGN.md` and `preview.html` into 
 | `tokens [<path>]` | List token groups, or the tokens under a path such as `color` or `font.size`. |
 | `audit` | Accessibility audit. Exits 1 when something fails, so it can gate CI. |
 | `contrast <foreground> <background>` | Check two colors or tokens. Exits 1 when the pair fails. |
+| `scan [<path>...] [--exclude <path>] [--limit <n>]` | Find [hard-coded values](#scanning-for-hard-coded-values) in the code. Exits 1 when there are any. |
 | `styles` | List the available styles. |
 
 Each field of [the brief](#the-brief) has an option: `--style`, `--accent`, `--density`, `--radius`, `--type-scale`, `--neutral-tint`, `--shadows`, `--font-sans`, `--font-mono`, `--font-display`, `--no-dark`. `--project <dir>` works on another directory and `--dry-run` shows what would be written. `npx kaava-mcp --help` lists everything.
@@ -100,6 +101,7 @@ Without a command, `kaava-mcp` runs as the MCP server.
 | `kaava_emit` | Write `css`, `tailwind`, `shadcn`, `scss`, `ts`, `dtcg`, `design-md`, `preview` outputs. |
 | `kaava_audit` | Accessibility audit against WCAG 2.2 AA: every promised color pairing (with APCA values), fill boundaries, status colors under color-vision deficiencies, target sizes. |
 | `kaava_check_contrast` | Check any two colors or tokens against WCAG 2.2; when the pair fails, get the nearest passing color and the system text colors that do pass. |
+| `kaava_scan` | Find hard-coded colors, font sizes, spacing, radii and shadows in the project's code, each with the token to use instead. Changes nothing. |
 
 Resources: `kaava://system` (the current `kaava.json`) and `kaava://styles` (every style, its author and each decision it makes).
 
@@ -150,6 +152,23 @@ When a derived value is not what you want, override the token rather than editin
 
 Keys are token paths; prefix semantic colors with `light:` or `dark:` to target one theme. Values are CSS values or `{references}` to other tokens. Overrides survive brief changes, and `kaava_audit` tells you if one broke contrast.
 
+### Scanning for hard-coded values
+
+`kaava_scan`, or `npx kaava-mcp scan`, reads the project's code and lists the values that bypass the system:
+
+```
+src/components/Card.tsx
+  12:21  bg-[#4f46e5]  ->  bg-primary
+  12:34  p-[13px]  ->  p-3  (close, 12px)
+  18:40  text-gray-500  ->  text-fg-muted  (nearest; not the same)
+```
+
+It reads stylesheets (CSS, SCSS, Less), HTML, Vue, Svelte, Astro and JS/TS: declarations, inline styles, CSS-in-JS templates, color literals, Tailwind arbitrary values and Tailwind's default palette classes. Suggestions use the names your emitted files define: `var(--color-primary)`, `bg-primary`, or shadcn's `--primary`. A variable of your own that overrides a generated one is reported too.
+
+Dependencies, build output, tests, git-ignored files and files Kaava generated are skipped. Leave out more with `--exclude src/components/ui`, mark one deliberate exception with a `kaava-ignore` comment on its line or the line above, or a whole file with `kaava-ignore-file`.
+
+It matches patterns rather than running your code, so it misses values that are computed or passed around, lengths kept in variables, and anything inside `calc()`. Widths, heights and breakpoints are not checked: no token covers them.
+
 ## What you get
 
 **Color.** Seven 11-step ramps (neutral, primary, accent, success, warning, danger, info) with identical lightness per step, plus semantic roles for light and dark: `bg`, `surface`, `surface-muted`, `fg`, `fg-muted`, `border`, `border-strong`, `ring`, and for each of primary / accent / status: the fill, its hover, `on-*` text, a `*-subtle` tint, `on-*-subtle` text and `*-text` for colored text on surfaces. Your exact brand color is the primary fill. Text roles are chosen by searching the ramp for the first step that reaches 4.5:1 on every surface it is promised for, so the pairings hold for any brand color.
@@ -187,7 +206,7 @@ The shadcn output is checked against a fresh `shadcn init` (CLI 4.24, Vite, Radi
 ## Roadmap
 
 - **Next targets**: a [MUI](https://mui.com/material-ui/customization/theming/) `createTheme` output.
-- **0.3** Components: framework-neutral specs and shared styles with thin React, Vue, Svelte and HTML wrappers; scanning code for hard-coded values.
+- **0.3** Components: framework-neutral specs and shared styles with thin React, Vue, Svelte and HTML wrappers.
 - **0.4** Import an existing system from CSS variables, Tailwind config or DTCG files.
 - **0.5** Import from Figma and Storybook.
 

@@ -41,6 +41,7 @@ describe('kaava MCP server', () => {
       'kaava_create_system',
       'kaava_emit',
       'kaava_get_tokens',
+      'kaava_scan',
       'kaava_update_system',
     ]);
     expect((await client.listResources()).resources.map((r) => r.uri).sort()).toEqual(['kaava://styles', 'kaava://system']);

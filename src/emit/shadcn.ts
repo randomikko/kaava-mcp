@@ -7,7 +7,7 @@ import { HEADER } from './names.js';
  * shadcn/ui variable -> Kaava semantic color role. Pairs follow shadcn's `x` / `x-foreground` convention.
  * shadcn's `accent` is not a brand color: it is the quiet fill behind a hovered or open menu item.
  */
-const COLORS: readonly (readonly [variable: string, role: string])[] = [
+export const SHADCN_COLORS: readonly (readonly [variable: string, role: string])[] = [
   ['background', 'color.bg'],
   ['foreground', 'color.fg'],
   ['card', 'color.surface'],
@@ -43,7 +43,7 @@ const COLORS: readonly (readonly [variable: string, role: string])[] = [
 ];
 
 /** Variables that become Tailwind color utilities (`bg-primary`, `text-muted-foreground`, ...). */
-const THEME_COLORS = COLORS.map(([variable]) => variable);
+const THEME_COLORS = SHADCN_COLORS.map(([variable]) => variable);
 
 /** Trim trailing zeros: `0.55` rather than `0.5500`. */
 const num = (n: number): string => String(Number(n.toFixed(4)));
@@ -82,7 +82,7 @@ function colorBlock(scope: Flat[], dark: boolean, indent: string): string[] {
     return token.$value as ColorValue;
   };
   const surfaces = ['color.bg', 'color.surface'].map((role) => resolve(role).hex);
-  return COLORS.map(([variable, role]) => {
+  return SHADCN_COLORS.map(([variable, role]) => {
     const value = variable === 'destructive' ? destructive(resolve(role), surfaces, dark) : resolve(role);
     return `${indent}--${variable}: ${oklchCss(value)};`;
   });
