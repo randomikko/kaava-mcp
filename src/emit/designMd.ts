@@ -200,6 +200,10 @@ ${flat ? 'This system is flat: `--shadow-sm`, `--shadow-md` and `--shadow-lg` ar
 
 Front matter \`rounded.<name>\` is \`--radius-<name>\`.
 
+## Motion
+
+${list('duration.')}; easing \`--ease-standard\` for most transitions, \`--ease-out\` for entering, \`--ease-in\` for leaving. The emitted stylesheets set these durations to 0ms under \`prefers-reduced-motion: reduce\`; animations that do not use the tokens must handle it themselves.
+
 ## Components
 
 The front matter \`components\` are the foreground and background pairings this system promises, one entry per pairing: \`page\`, \`card\` and \`card-muted\` (with \`-caption\` variants for secondary text), \`input\`, and per color role \`button-<role>\`, \`button-<role>-hover\`, \`badge-<role>\` and \`link-<role>\`. Build components from the CSS variables behind those tokens.
@@ -222,10 +226,6 @@ The front matter \`components\` are the foreground and background pairings this 
 9. **Targets are at least 24px** in both directions; on touch screens use a control height of 44px or more.
 10. **New color pairings are checked first**: before putting a foreground on a background that rule 3 does not list, run \`kaava_check_contrast\`.
 11. **Headings** use \`--font-family-display\` at \`--font-weight-heading\`; everything else \`--font-family-sans\`; code \`--font-family-mono\`.
-
-## Motion
-
-${list('duration.')}; easing \`--ease-standard\` for most transitions, \`--ease-out\` for entering, \`--ease-in\` for leaving. The emitted stylesheets set these durations to 0ms under \`prefers-reduced-motion: reduce\`; animations that do not use the tokens must handle it themselves.
 
 ## Theming
 

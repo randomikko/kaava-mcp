@@ -173,7 +173,7 @@ describe('emitters', () => {
         const { report } = designMd({ name: 'Demo', description: 'A demo.', brandColor: '#4f46e5', style: style as StyleId, darkMode });
         expect(problems(report)).toEqual([]);
         expect(report.sections).toEqual([
-          'Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Components', "Do's and Don'ts", 'Motion', 'Theming',
+          'Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Components', "Do's and Don'ts", 'Theming',
         ]);
       },
     );
