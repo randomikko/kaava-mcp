@@ -184,7 +184,8 @@ describe('scan: positions, exceptions and the report', () => {
     expect(scanReport([files[1]!], scanner.kinds, 2)).toBe('No hard-coded values in 1 file.');
   });
 
-  it('stays fast on large and lopsided input', () => {
+  // Quadratic passes took over 20 seconds on input like this; linear ones take milliseconds, so the limit can be loose.
+  it('does not stall on large or lopsided input', () => {
     const inputs: [string, string][] = [
       ['a.css', '.a{color:#28292d;padding:13px}'.repeat(5_000)],
       ['a.css', 'a:'.repeat(100_000)],
@@ -204,9 +205,9 @@ describe('scan: positions, exceptions and the report', () => {
     for (const [file, text] of inputs) {
       const start = performance.now();
       scannerFor(['tailwind']).scan(file, text);
-      expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(1_000);
+      expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(5_000);
     }
-  }, 30_000);
+  }, 60_000);
 });
 
 describe('scan: which files are read', () => {

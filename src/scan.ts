@@ -1,4 +1,4 @@
-import { differenceEuclidean, parse } from 'culori';
+import { converter, parse } from 'culori';
 import { SOLID_ROLES } from './audit.js';
 import { SHADCN_COLORS } from './emit/shadcn.js';
 import { cssVar, tailwindVar } from './emit/names.js';
@@ -101,7 +101,7 @@ function vocabulary(targets: readonly EmitTarget[], layers: Layers): Vocabulary 
   };
 }
 
-const colorDistance = differenceEuclidean('oklab');
+const toOklab = converter('oklab');
 /** OKLab distance up to which two colors read as the same one: a neighboring shade, not another color. */
 const CLOSE_COLOR = 0.06;
 
@@ -115,6 +115,15 @@ ROLES.any = [...SOLID_ROLES, ...new Set([...ROLES.background, ...ROLES.text, ...
 
 const toPx = (d: Dimension): number => (d.unit === 'px' ? d.value : d.value * 16);
 
+interface ColorCandidate {
+  path: string;
+  hex: string;
+  dark: boolean;
+  l: number;
+  a: number;
+  b: number;
+}
+
 /** Nearest tokens to raw values, limited to what the vocabulary can name. */
 class Matcher {
   constructor(
@@ -122,17 +131,31 @@ class Matcher {
     private readonly names: Vocabulary,
   ) {}
 
-  color(value: ColorValue, context: ColorContext): Suggestion {
-    let best: { path: string; hex: string; distance: number; dark: boolean } | undefined;
+  /** Converted once per context: a project holds thousands of colors to compare them with. */
+  private readonly candidates: Partial<Record<ColorContext, ColorCandidate[]>> = {};
+
+  private colorCandidates(context: ColorContext): ColorCandidate[] {
+    const out: ColorCandidate[] = [];
     for (const layer of [this.layers.light, this.layers.dark]) {
       if (!layer) continue;
       for (const role of ROLES[context]) {
         const path = `color.${role}`;
         if (!layer.has(path) || !this.names.css(path)) continue;
         const { hex } = resolveToken(path, [this.layers.base, layer]).$value as ColorValue;
-        const distance = hex === value.hex ? 0 : colorDistance(hex, value.hex);
-        if (!best || distance < best.distance) best = { path, hex, distance, dark: layer === this.layers.dark };
+        const { l, a, b } = toOklab(hex)!;
+        out.push({ path, hex, dark: layer === this.layers.dark, l, a, b });
       }
+    }
+    return out;
+  }
+
+  color(value: ColorValue, context: ColorContext): Suggestion {
+    const lab = toOklab(value.hex)!;
+    let best: (ColorCandidate & { distance: number }) | undefined;
+    for (const candidate of (this.candidates[context] ??= this.colorCandidates(context))) {
+      const { hex, l, a, b } = candidate;
+      const distance = hex === value.hex ? 0 : Math.hypot(l - lab.l, a - lab.a, b - lab.b);
+      if (!best || distance < best.distance) best = { ...candidate, distance };
     }
     if (!best) return { match: 'far' };
     const { path, hex, distance, dark } = best;
