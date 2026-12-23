@@ -187,9 +187,9 @@ The shadcn output is checked against a fresh `shadcn init` (CLI 4.24, Vite, Radi
 ## Roadmap
 
 - **Next targets**: a [MUI](https://mui.com/material-ui/customization/theming/) `createTheme` output.
-- **0.2** Components: framework-neutral specs and shared styles with thin React, Vue, Svelte and HTML wrappers; scanning code for hard-coded values.
-- **0.3** Import an existing system from CSS variables, Tailwind config or DTCG files.
-- **0.4** Import from Figma and Storybook.
+- **0.3** Components: framework-neutral specs and shared styles with thin React, Vue, Svelte and HTML wrappers; scanning code for hard-coded values.
+- **0.4** Import an existing system from CSS variables, Tailwind config or DTCG files.
+- **0.5** Import from Figma and Storybook.
 
 ## Programmatic use
 
