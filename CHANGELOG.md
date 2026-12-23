@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0](https://github.com/randomikko/kaava-mcp/compare/v0.2.2...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* scan code for hard-coded values ([111992c](https://github.com/randomikko/kaava-mcp/commit/111992cb740622779c632601998a37fac4f77c8e))
+
 ## [0.2.2](https://github.com/randomikko/kaava-mcp/compare/v0.2.1...v0.2.2) (2026-12-23)
 
 
