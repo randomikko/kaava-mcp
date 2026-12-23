@@ -44,6 +44,8 @@ With a command it works on the project in the current directory:
       Accessibility audit against WCAG 2.2 AA. Exits 1 when something fails.
   kaava-mcp contrast <foreground> <background> [--use text|large-text|ui] [--level AA|AAA] [--mode light|dark]
       Check two colors or tokens. Exits 1 when the pair fails.
+  kaava-mcp scan [<path>...] [--exclude <path>]... [--limit <n>]
+      Find hard-coded colors, sizes and shadows in the code. Exits 1 when there are any.
   kaava-mcp styles
       List the available styles.
 
@@ -99,6 +101,7 @@ const COMMAND_OPTIONS: Record<string, Options> = {
   tokens: { mode: { type: 'string' } },
   audit: { 'failures-only': { type: 'boolean' } },
   contrast: { use: { type: 'string' }, level: { type: 'string' }, mode: { type: 'string' } },
+  scan: { exclude: { type: 'string', multiple: true }, limit: { type: 'string' } },
   styles: {},
 };
 
@@ -172,6 +175,7 @@ const TOOL_COMMANDS: Record<string, string> = {
   kaava_emit: 'kaava-mcp emit',
   kaava_audit: 'kaava-mcp audit',
   kaava_check_contrast: 'kaava-mcp contrast',
+  kaava_scan: 'kaava-mcp scan',
 };
 
 /** Tool results are written for an agent holding MCP tools; say the same thing in command-line terms. */
@@ -312,6 +316,13 @@ async function run(argv: string[], io: CliIO): Promise<number> {
       });
       // The second line is the verdict for the requested use and level; later lines list every threshold.
       failsOn = (text) => text.split('\n')[1]?.startsWith('FAIL') === true;
+      break;
+    }
+    case 'scan': {
+      const limit = values.limit === undefined ? undefined : Number(values.limit);
+      if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new UsageError(`--limit must be a whole number from 1 (got "${String(values.limit)}").`);
+      calls.push({ tool: 'kaava_scan', args: { paths: positionals.length ? positionals : undefined, exclude: values.exclude, limit } });
+      failsOn = (text) => text.startsWith('Found ');
       break;
     }
   }

@@ -24,6 +24,8 @@ import {
   SYSTEM_FILE,
   writeProjectFile,
 } from './project.js';
+import { createScanner, isScannable, scanReport } from './scan.js';
+import { readSources } from './sources.js';
 import { briefSchema, briefShape, EMIT_TARGETS, type Brief, type EmitTarget } from './schema.js';
 import { aliasPath, cssValue, isAlias, resolveToken, type ColorValue, type Flat } from './tokens.js';
 import { DEFAULT_STYLE_ID, styles } from './style.js';
@@ -39,6 +41,7 @@ Typical flow:
 3. Read DESIGN.md (or kaava_get_tokens) before writing UI, and use tokens instead of hard-coded values.
 4. kaava_update_system to adjust the brief or override single tokens; previously emitted files are regenerated.
 5. kaava_audit after color or size changes, and kaava_check_contrast before using any color pairing the system does not already promise.
+6. kaava_scan after writing UI -> finds colors, sizes and shadows that were hard-coded instead of using a token.
 
 Never edit kaava.json or emitted files by hand; they are regenerated.`;
 
@@ -352,6 +355,28 @@ export function createServer(options: ServerOptions = {}): McpServer {
   );
 
   tool(
+    'kaava_scan',
+    {
+      title: 'Scan for hard-coded values',
+      description:
+        'Find colors, font sizes, spacing, corner radii and shadows written by hand in the project\'s code instead of using the design system, each with its location and the token to use. Reads CSS, SCSS and Less, HTML, Vue, Svelte and Astro, and JS/TS with JSX: declarations, inline styles, CSS-in-JS templates, color literals, Tailwind arbitrary values (p-[13px]) and Tailwind default palette classes (bg-blue-500). Skips dependencies, build output, tests, git-ignored files and files Kaava generated. Run it after writing or changing UI, on the paths you touched. It changes nothing.',
+      inputSchema: {
+        paths: z.array(z.string()).min(1).optional().describe('Files or directories to scan, relative to the project root. Default: the whole project.'),
+        exclude: z.array(z.string()).optional().describe('Files or directories to leave out, relative to the project root, e.g. ["src/emails"].'),
+        limit: z.number().int().min(1).optional().describe('Most values to list. The summary always counts all of them. Default 100.'),
+        projectRoot: projectRootArg,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ paths, exclude, limit = 100, projectRoot: requested }) => {
+      const root = await projectRoot(requested);
+      const scanner = createScanner(await loadSystem(root));
+      const sources = await readSources(root, isScannable, paths, exclude);
+      return scanReport(sources.map(({ file, text }) => ({ file, findings: scanner.scan(file, text) })), scanner.kinds, limit);
+    },
+  );
+
+  tool(
     'kaava_check_contrast',
     {
       title: 'Check contrast',
@@ -443,7 +468,8 @@ export function createServer(options: ServerOptions = {}): McpServer {
 3. Call kaava_create_system. Read the contrast report; if anything fails, adjust and say what you changed.
 4. Call kaava_emit with the targets that match the stack, always including "design-md".
 5. Wire it in: import the emitted file at the app entry, and add a line to CLAUDE.md / AGENTS.md pointing at DESIGN.md.
-6. Show me the key colors and type scale, and offer one or two concrete adjustments (kaava_update_system) rather than an open question.`,
+6. If the project already has UI code, run kaava_scan and tell me how many hard-coded values it found; replace them only if I ask.
+7. Show me the key colors and type scale, and offer one or two concrete adjustments (kaava_update_system) rather than an open question.`,
           },
         },
       ],
