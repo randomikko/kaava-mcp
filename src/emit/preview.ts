@@ -1,3 +1,4 @@
+import { wcag } from '../engine/color.js';
 import { resolveBrief, traits, type KaavaSystem, type Layers } from '../engine/resolve.js';
 import { cssValue, resolveToken, type ColorValue } from '../tokens.js';
 import { emitCss } from './css.js';
@@ -28,12 +29,17 @@ export function emitPreview(system: KaavaSystem, layers: Layers): string {
     ...SOLID_ROLES.flatMap((r) => [pair(r, `on-${r}`), pair(`${r}-subtle`, `on-${r}-subtle`)]),
   ].join('\n      ');
 
+  const hexOf = (path: string): string => (resolveToken(path, [layers.base]).$value as ColorValue).hex;
+  /** Label color for a swatch: the softest of these that stays readable on it. White or black always does. */
+  const labelOn = (hex: string): string =>
+    ['neutral.950', 'white', 'black'].find((name) => wcag(hexOf(`palette.${name}`), hex) >= 4.5)!.replace('.', '-');
+
   const ramps = PALETTES.map((name) => {
     const swatches = keys(`palette.${name}.`)
       .map((p) => {
         const step = Number(p.split('.')[2]);
-        const hex = (resolveToken(p, [layers.base]).$value as ColorValue).hex;
-        return `<div class="swatch" style="background:var(${cssVar(p)});color:var(--color-${step >= 500 ? 'white' : 'neutral-950'})" title="${cssVar(p)}"><b>${step}</b><span>${hex}</span></div>`;
+        const hex = hexOf(p);
+        return `<div class="swatch" style="background:var(${cssVar(p)});color:var(--color-${labelOn(hex)})" title="${cssVar(p)}"><b>${step}</b><span>${hex}</span></div>`;
       })
       .join('');
     return `<div class="ramp"><span class="ramp-name">${name}</span>${swatches}</div>`;
@@ -145,11 +151,11 @@ tr.selected td { background: var(--color-primary-subtle); color: var(--color-on-
 
 .roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-3); }
 .role { border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); min-height: 5.5rem; display: flex; flex-direction: column; justify-content: space-between; font-size: var(--font-size-sm); }
-.role span { font-size: var(--font-size-xs); opacity: 0.85; }
+.role span { font-size: var(--font-size-xs); }
 .ramp { display: grid; grid-template-columns: 5rem repeat(11, 1fr); align-items: center; margin-bottom: var(--space-1); }
 .ramp-name { font-size: var(--font-size-sm); color: var(--color-fg-muted); }
 .swatch { height: 3.25rem; padding: var(--space-1) var(--space-2); display: flex; flex-direction: column; justify-content: space-between; font-size: 0.6875rem; line-height: 1.2; overflow: hidden; }
-.swatch span { font-family: var(--font-family-mono); opacity: 0.8; }
+.swatch span { font-family: var(--font-family-mono); }
 .swatch:first-of-type { border-radius: var(--radius-md) 0 0 var(--radius-md); }
 .swatch:last-of-type { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .specimen { display: grid; grid-template-columns: 9rem 1fr; align-items: baseline; gap: var(--space-4); padding: var(--space-2) 0; border-top: var(--border-width) solid var(--color-border); overflow: hidden; white-space: nowrap; }

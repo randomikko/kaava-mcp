@@ -166,14 +166,16 @@ Keys are token paths; prefix semantic colors with `light:` or `dark:` to target 
 |---|---|---|
 | `css` | `tokens.css` | You use any framework, or none. Custom properties on `:root`; dark mode follows the OS, or force it with `data-theme="dark"` / `.dark`. |
 | `tailwind` | `tailwind.css` | You use [Tailwind v4](https://tailwindcss.com/docs/theme). `@theme` variables in Tailwind's namespaces, so you get `bg-surface`, `text-fg-muted`, `rounded-control`, `p-inset`. |
-| `shadcn` | `shadcn.css` | You use [shadcn/ui](https://ui.shadcn.com/docs/theming). The `:root`, `.dark` and `@theme inline` blocks its components read (`--background`, `--primary`, `--ring`, `--radius`, charts, sidebar), in OKLCH. Run `npx shadcn@latest init`, then replace those blocks in `globals.css` with this file's. |
+| `shadcn` | `shadcn.css` | You use [shadcn/ui](https://ui.shadcn.com/docs/theming). The `:root`, `.dark` and `@theme inline` blocks its components read (`--background`, `--primary`, `--ring`, `--radius`, charts, sidebar), in OKLCH. Run `npx shadcn@latest init`, then delete those blocks and the `@custom-variant dark` line from your main stylesheet and `@import` this file after the other imports (a light-only system keeps that line). |
 | `scss` | `_tokens.scss` | You use [Sass](https://sass-lang.com). Sass variables plus the custom properties. |
 | `ts` | `tokens.ts` | You style from [TypeScript](https://www.typescriptlang.org): typed objects of resolved values for React, Vue, Svelte, React Native, charts. |
 | `dtcg` | `tokens.json`, `tokens.dark.json` | You feed design tools or a pipeline: the [W3C Design Tokens](https://www.designtokens.org/) format, read by Figma plugins and [Style Dictionary](https://styledictionary.com). |
 | `design-md` | `DESIGN.md` | You want your agent to follow the system: tokens as YAML front matter, usage rules and the full role table, in the [DESIGN.md format](https://github.com/google-labs-code/design.md). Check it with `npx @google/design.md lint kaava/DESIGN.md`. |
 | `preview` | `preview.html` | You want to see it: a self-contained page showing the system in use, with every role, ramp and scale. Open it in a browser; add `#dark` or `#light` to force a theme. |
 
-Kaava emits the files and variables each system reads. It does not install or configure those systems for you, and the shadcn output has not yet been compared with a fresh `shadcn init` on a real project.
+Kaava emits the files and variables each system reads. It does not install or configure those systems for you.
+
+The shadcn output is checked against a fresh `shadcn init` (CLI 4.24, Vite, Radix, Nova preset). Three contrast gaps come from the components rather than the theme: `variant="link"` buttons use the brand color as text, which a pale brand color cannot carry; inactive tabs use the text color at 60% opacity in light mode; and destructive buttons fall below 4.5:1 while hovered in dark mode.
 
 ## Notes
 
@@ -185,9 +187,9 @@ Kaava emits the files and variables each system reads. It does not install or co
 ## Roadmap
 
 - **Next targets**: a [MUI](https://mui.com/material-ui/customization/theming/) `createTheme` output.
-- **0.2** Components: framework-neutral specs and shared styles with thin React, Vue, Svelte and HTML wrappers; scanning code for hard-coded values.
-- **0.3** Import an existing system from CSS variables, Tailwind config or DTCG files.
-- **0.4** Import from Figma and Storybook.
+- **0.3** Components: framework-neutral specs and shared styles with thin React, Vue, Svelte and HTML wrappers; scanning code for hard-coded values.
+- **0.4** Import an existing system from CSS variables, Tailwind config or DTCG files.
+- **0.5** Import from Figma and Storybook.
 
 ## Programmatic use
 
