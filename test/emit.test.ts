@@ -2,7 +2,7 @@ import { lint } from '@google/design.md/linter';
 import { describe, expect, it } from 'vitest';
 import { contrastPairs } from '../src/audit.js';
 import { renderTargets } from '../src/emit/index.js';
-import { wcag } from '../src/engine/color.js';
+import { mix, wcag } from '../src/engine/color.js';
 import { buildSystem, layersOf } from '../src/engine/resolve.js';
 import { EMIT_TARGETS } from '../src/schema.js';
 import { styles, type StyleId } from '../src/style.js';
@@ -42,6 +42,11 @@ function shadcnContrastFailures(css: string): string[] {
   if (css.includes('.dark {')) modes.dark = read(css.split('.dark {')[1]!.split('}')[0]!);
   const failures: string[] = [];
   for (const [mode, vars] of Object.entries(modes)) {
+    // Destructive buttons and badges are `text-destructive` on `bg-destructive/20` over whatever is behind them.
+    for (const surface of ['background', 'card', 'popover']) {
+      const ratio = wcag(vars.destructive!, mix(vars.destructive!, vars[surface]!, 0.2));
+      if (ratio < 4.45) failures.push(`${mode}: destructive on its tint over ${surface} (${ratio.toFixed(2)} < 4.5)`);
+    }
     for (const [fg, bg, min] of SHADCN_PAIRS) {
       const ratio = wcag(vars[fg]!, vars[bg]!);
       if (ratio < min - 0.05) failures.push(`${mode}: ${fg} on ${bg} (${ratio.toFixed(2)} < ${min})`);
@@ -103,7 +108,7 @@ describe('emitters', () => {
     expect(light).toContain('--radius: 0.');
     expect(css).toContain('@theme inline {');
     expect(css).toContain('--color-primary-foreground: var(--primary-foreground);');
-    expect(css).toContain('--radius-md: calc(var(--radius) - 2px);');
+    expect(css).toContain('--radius-md: calc(var(--radius) * 0.8);');
     expect(css).toContain('--font-sans: Inter,');
     expect(css).toContain(':root[data-theme="dark"],');
     expect(css).not.toMatch(/undefined|NaN|\[object/);
@@ -126,6 +131,29 @@ describe('emitters', () => {
     expect(failures.map((m) => m[0])).toEqual([]);
   });
 
+  it('shadcn: accent is the quiet menu highlight, not the brand accent', () => {
+    const css = files['shadcn.css']!;
+    for (const block of [css.split(':root {')[1]!.split('}')[0]!, css.split('.dark {')[1]!.split('}')[0]!]) {
+      const value = (name: string) => new RegExp(`--${name}: ([^;]+);`).exec(block)![1];
+      expect(value('accent')).toBe(value('muted'));
+      expect(value('accent-foreground')).toBe(value('foreground'));
+    }
+  });
+
+  it('shadcn: replaces everything the theme block of a fresh `shadcn init` declares', () => {
+    const css = files['shadcn.css']!;
+    // Without these the components fall back to Tailwind's own corners and lose the heading font.
+    for (const name of ['font-sans', 'font-heading', ...['sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl'].map((s) => `radius-${s}`)]) {
+      expect(css).toMatch(new RegExp(`^  --${name}: `, 'm'));
+    }
+    const display = buildSystem({ brandColor: '#4f46e5', fonts: { sans: 'Inter', display: 'Fraunces' } });
+    expect(renderTargets(display, ['shadcn'])[0]!.content).toContain('--font-heading: Fraunces');
+  });
+
+  it('shadcn: `dark:` utilities follow the same selectors as the dark variables', () => {
+    expect(files['shadcn.css']).toContain('@custom-variant dark (&:is(.dark *, [data-theme="dark"] *));');
+  });
+
   it('shadcn: a pill-shaped control does not turn every corner into a pill', () => {
     const pill = buildSystem({ brandColor: '#4f46e5', radius: 'full' });
     const css = renderTargets(pill, ['shadcn'])[0]!.content;
@@ -136,6 +164,8 @@ describe('emitters', () => {
     const light = buildSystem({ brandColor: '#4f46e5', darkMode: false });
     const css = renderTargets(light, ['shadcn'])[0]!.content;
     expect(css).not.toContain('.dark {');
+    expect(css).not.toMatch(/^@custom-variant/m);
+    expect(css).toContain('Keep the `@custom-variant dark` line');
     expect(css).not.toContain('data-theme="dark"');
   });
 

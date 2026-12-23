@@ -50,6 +50,13 @@ export function ramp(hue: number, peakChroma: number, curves: RampCurves): Ramp 
   return out;
 }
 
+/** The opaque color seen when `top` is painted over `under` at the given opacity. */
+export function mix(top: string, under: string, opacity: number): string {
+  const [a, b] = [toRgb(top)!, toRgb(under)!];
+  const over = (x: number, y: number): number => x * opacity + y * (1 - opacity);
+  return formatHex({ mode: 'rgb', r: over(a.r, b.r), g: over(a.g, b.g), b: over(a.b, b.b) });
+}
+
 /** WCAG 2.x contrast ratio, 1–21. */
 export const wcag = (a: string, b: string): number => wcagContrast(a, b);
 

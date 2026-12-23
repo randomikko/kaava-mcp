@@ -35,7 +35,7 @@ You supply the brand color and pick a style; Kaava computes the full token set d
 
 Typical flow:
 1. kaava_create_system with a brief -> writes kaava.json (the source of truth) in the project root.
-2. kaava_emit -> writes tokens for the project's stack (css, tailwind, scss, ts, dtcg) and DESIGN.md with usage rules.
+2. kaava_emit -> writes tokens for the project's stack (css, tailwind, shadcn, scss, ts, dtcg) and DESIGN.md with usage rules.
 3. Read DESIGN.md (or kaava_get_tokens) before writing UI, and use tokens instead of hard-coded values.
 4. kaava_update_system to adjust the brief or override single tokens; previously emitted files are regenerated.
 5. kaava_audit after color or size changes, and kaava_check_contrast before using any color pairing the system does not already promise.
@@ -311,7 +311,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       const hints: string[] = [];
       if (targets.includes('css')) hints.push(`Import ${path.join(outDir, 'tokens.css')} once at the app entry, then use var(--color-…), var(--space-…) etc.`);
       if (targets.includes('tailwind')) hints.push(`In the main stylesheet: @import "tailwindcss"; then @import "./${path.join(outDir, 'tailwind.css')}"; (adjust the relative path).`);
-      if (targets.includes('shadcn')) hints.push(`shadcn/ui: run \`npx shadcn@latest init\` if components are not set up yet, then replace the :root, .dark and @theme inline blocks in globals.css with ${path.join(outDir, 'shadcn.css')} (or @import it after tailwindcss).`);
+      if (targets.includes('shadcn')) hints.push(`shadcn/ui: run \`npx shadcn@latest init\` if components are not set up yet, then delete the :root, .dark and @theme inline blocks from the main stylesheet${system.brief.darkMode === false ? '' : ' and its @custom-variant dark line'}, and @import ${path.join(outDir, 'shadcn.css')} after the other imports (adjust the relative path). While those blocks are still there, they override it.`);
       if (targets.includes('preview')) hints.push(`Tell the user to open ${path.join(outDir, 'preview.html')} in a browser to see the system (append #dark or #light to force a theme).`);
       if (targets.includes('design-md')) hints.push(`Read ${path.join(outDir, 'DESIGN.md')} before writing UI, and reference it from CLAUDE.md / AGENTS.md so future sessions follow it.`);
       return [`Wrote ${written.length} file(s):`, ...written.map((f) => `- ${path.relative(root, f)}`), ...(hints.length ? ['', ...hints] : [])].join('\n');
