@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.2.2](https://github.com/randomikko/kaava-mcp/compare/v0.2.1...v0.2.2) (2026-12-23)
 
 
+### Upgrade note
+
+* Projects that use `shadcn.css` will look slightly different after the next emit or update: menu and select hovers are a quiet grey instead of the brand accent, destructive colors shift for contrast, and larger corners scale from `--radius`. To keep the app in sync with later updates, delete shadcn's own theme blocks and `@import` the file, as its header describes.
+
 ### Bug Fixes
 
 * DESIGN.md puts Motion before Components, as the format now requires ([d96479c](https://github.com/randomikko/kaava-mcp/commit/d96479c4da8dbfc583f5003d3ac437e59cacc82e))
