@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.2](https://github.com/randomikko/kaava-mcp/compare/v0.2.1...v0.2.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* DESIGN.md puts Motion before Components, as the format now requires ([d96479c](https://github.com/randomikko/kaava-mcp/commit/d96479c4da8dbfc583f5003d3ac437e59cacc82e))
+* make the shadcn output work in a real app ([87916ee](https://github.com/randomikko/kaava-mcp/commit/87916ee372c27c66912cbe5383efab91ee02644f))
+* palette labels in preview.html are readable on every swatch ([3df43ba](https://github.com/randomikko/kaava-mcp/commit/3df43ba42d53f7681ebeedcd88f3ed909f043352))
+* shadcn.css works in a fresh shadcn/ui app ([28558de](https://github.com/randomikko/kaava-mcp/commit/28558de450b1ab7c41c685bc79193f0c6c398e9e))
+
 ## [0.2.1](https://github.com/randomikko/kaava-mcp/compare/v0.2.0...v0.2.1) (2026-11-17)
 
 
