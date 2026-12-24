@@ -16,6 +16,10 @@ const scan = (file: string, text: string, targets: EmitTarget[] = ['css', 'tailw
   scannerFor(targets).scan(file, text).map((f) => `${f.found} -> ${f.redefines ? `remove ${f.redefines}` : (f.suggestion ?? 'none')}`);
 
 describe('scan: stylesheets', () => {
+  it('gets past a value that is no color', () => {
+    expect(scan('a.css', '.a { color: rgb(1px 2px 3px); background: #4f46e5 }')).toEqual(['#4f46e5 -> var(--color-primary)']);
+  });
+
   it('finds each kind of value and names the token by the property it is used for', () => {
     expect(scan('a.css', '.a { color: #28292d; background: #4f46e5; border: 1px solid #d6d7dc; padding: 16px 0.5rem; font-size: 0.8rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.1) }')).toEqual([
       '#28292d -> var(--color-fg)',

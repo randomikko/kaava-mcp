@@ -1,8 +1,8 @@
-import { converter, parse } from 'culori';
+import { converter } from 'culori';
 import { SOLID_ROLES } from './audit.js';
 import { SHADCN_COLORS } from './emit/shadcn.js';
 import { cssVar, tailwindVar } from './emit/names.js';
-import { parseColor } from './engine/color.js';
+import { readCssColor } from './engine/color.js';
 import { SPACE_UNIT } from './engine/scales.js';
 import { layersOf, type KaavaSystem, type Layers } from './engine/resolve.js';
 import type { EmitTarget } from './schema.js';
@@ -263,7 +263,7 @@ function withoutVars(value: string): string {
   return out;
 }
 
-const CSS_FILE = /\.(?:css|scss|less|pcss|postcss)$/i;
+export const CSS_FILE = /\.(?:css|scss|less|pcss|postcss)$/i;
 const MARKUP_FILE = /\.(?:html?|vue|svelte|astro)$/i;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/i;
 
@@ -406,7 +406,7 @@ class FileScan {
     const words = named === 'alone' ? /^\s*([a-z]{3,})\s*$/gi : /(?<![\w#$@.-])([a-z]{3,})(?![\w(.-])/gi;
     for (const m of value.replace(COLOR, spaces).matchAll(words)) {
       const name = m[1]!;
-      if (name.toLowerCase() !== 'transparent' && parse(name)) this.color(name, at + m.index + m[0].indexOf(name), context, write);
+      if (name.toLowerCase() !== 'transparent' && readCssColor(name)) this.color(name, at + m.index + m[0].indexOf(name), context, write);
     }
   }
 
@@ -551,9 +551,8 @@ class FileScan {
 }
 
 function readColor(text: string): ColorValue | undefined {
-  if (!parse(text)) return undefined;
-  const value = parseColor(text);
-  return value.alpha === 0 ? undefined : value;
+  const value = readCssColor(text);
+  return value?.alpha === 0 ? undefined : value;
 }
 
 /** See-through black or white darkens or lightens whatever is under it, in either theme. No token does that job. */

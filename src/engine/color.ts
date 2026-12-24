@@ -23,12 +23,24 @@ export function oklch(l: number, c: number, h: number, alpha?: number): ColorVal
   return fromHex(formatHex(intoSrgb({ mode: 'oklch', l, c, h })), alpha);
 }
 
+/** A CSS color, or undefined when the text is not one. */
+export function readCssColor(input: string): ColorValue | undefined {
+  let parsed: ReturnType<typeof parse>;
+  try {
+    parsed = parse(input.trim());
+  } catch {
+    return undefined; // culori throws on a function with arguments it does not expect, such as rgb(1px 2px 3px).
+  }
+  // Mapping a color that is in sRGB already can still move a channel by one, through rounding.
+  return parsed && fromHex(formatHex(parsed.mode === 'rgb' ? parsed : intoSrgb(parsed)), parsed.alpha);
+}
+
 export function parseColor(input: string): ColorValue {
-  const parsed = parse(input.trim());
-  if (!parsed) {
+  const color = readCssColor(input);
+  if (!color) {
     throw new Error(`Cannot parse color "${input}". Use a CSS color such as "#4f46e5", "rgb(79 70 229)" or "oklch(0.55 0.2 270)".`);
   }
-  return fromHex(formatHex(intoSrgb(parsed)), parsed.alpha);
+  return color;
 }
 
 export const RAMP_STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;

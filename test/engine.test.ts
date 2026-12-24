@@ -166,6 +166,11 @@ describe('accessibility checks', () => {
   });
 });
 
+it('keeps hex colors as they are, and survives functions that are not colors', () => {
+  for (const hex of ['#00c3ce', '#00d6d6', '#00cfff', '#ff0000', '#0000ff']) expect(parseColor(hex).hex).toBe(hex);
+  expect(() => parseColor('rgb(1px 2px 3px)')).toThrow('Cannot parse color');
+});
+
 it('VERSION matches package.json', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   expect(VERSION).toBe(pkg.version);
