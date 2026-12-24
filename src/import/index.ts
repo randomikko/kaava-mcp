@@ -447,7 +447,8 @@ class Importer {
       }
       // An `em` depends on where it is used, so only letter-spacing can be one.
       const tracking = token.startsWith('font.tracking');
-      if ((q.unit === 'em' && !tracking) || (q.value < 0 && !tracking)) this.left.set(name, REASON.value);
+      const unitless = !q.unit && q.value !== 0 && /^(?:radius|font\.size|border)/.test(token);
+      if (unitless || (q.unit === 'em' && !tracking) || (q.value < 0 && !tracking)) this.left.set(name, REASON.value);
       else if (found.has(token)) {
         if (quote(found.get(token)!.q) !== quote(q)) this.left.set(name, `${found.get(token)!.name} already sets ${token}, to another value`);
       } else found.set(token, { name, q });

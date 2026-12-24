@@ -258,6 +258,11 @@ describe('contrast of an imported theme', () => {
   });
 });
 
+it('survives a corner without a unit', () => {
+  const r = theme(':root { --primary: #0f766e; --radius-sm: 5; }');
+  expect(reasons(r)['--radius-sm']).toContain('not one Kaava can read');
+});
+
 describe('reading values', () => {
   it.each([
     ['calc(0.625rem * 0.6)', '0.375rem'],
