@@ -66,6 +66,12 @@ What happens:
 3. The agent reads `DESIGN.md` and builds UI from tokens instead of hard-coded values.
 4. Later, "make the corners rounder" or "the dark primary is too dull" becomes a `kaava_update_system` call, and every emitted file is regenerated.
 
+### Already have a theme?
+
+> Import the theme in src/index.css into Kaava.
+
+`kaava_import_system`, or `npx kaava-mcp import src/index.css`, reads the CSS variables you have and keeps them: colors, color scales, fonts, type sizes and corners. See [Importing an existing theme](#importing-an-existing-theme).
+
 ## Command line
 
 The same tools work without an MCP client. Run a command in the project directory:
@@ -79,6 +85,7 @@ That writes `kaava.json` plus `tokens.css`, `DESIGN.md` and `preview.html` into 
 | Command | What it does |
 |---|---|
 | `init --brand <color> [brief options]` | Create the system and write the outputs. `--targets tailwind,design-md` and `--out src/styles` choose what goes where. |
+| `import <stylesheet>... [--fix-contrast] [--write]` | Turn [the theme you have](#importing-an-existing-theme) into a system. Only reports until you add `--write`. |
 | `update [brief options] [--set <token>=<value>] [--unset <token>]` | Change the brief or override single tokens. Regenerates the outputs. |
 | `emit <target>...` | Write more outputs: `css`, `tailwind`, `shadcn`, `scss`, `ts`, `dtcg`, `design-md`, `preview`. |
 | `tokens [<path>]` | List token groups, or the tokens under a path such as `color` or `font.size`. |
@@ -96,6 +103,7 @@ Without a command, `kaava-mcp` runs as the MCP server.
 | Tool | What it does |
 |---|---|
 | `kaava_create_system` | Brief → full design system saved to `kaava.json`. Only `brandColor` is required. |
+| `kaava_import_system` | Existing CSS variables → design system. Reports what it keeps, what it cannot place and which colors fail contrast; saves only when told to. |
 | `kaava_update_system` | Patch the brief, or override single tokens. Regenerates emitted files. |
 | `kaava_get_tokens` | Look up tokens by path (`color`, `font.size`, `palette.primary`, …). |
 | `kaava_emit` | Write `css`, `tailwind`, `shadcn`, `scss`, `ts`, `dtcg`, `design-md`, `preview` outputs. |
@@ -152,6 +160,33 @@ When a derived value is not what you want, override the token rather than editin
 
 Keys are token paths; prefix semantic colors with `light:` or `dark:` to target one theme. Values are CSS values or `{references}` to other tokens. Overrides survive brief changes, and `kaava_audit` tells you if one broke contrast.
 
+### Importing an existing theme
+
+```sh
+npx kaava-mcp import src/index.css           # report only
+npx kaava-mcp import src/index.css --write   # save kaava.json
+```
+
+It reads custom properties set for the whole page: shadcn/ui themes, Tailwind v4 `@theme`, daisyUI themes, and your own variables on `:root`, with a dark theme under `.dark`, `[data-theme="dark"]` or `prefers-color-scheme`. `var()` chains and simple `calc()` are worked out.
+
+```
+Carried over (5), light | dark:
+  --background        ->  color.bg  #faf9f5 | #262624
+  --primary           ->  color.primary  #c96442 | #d97757
+  --muted-foreground  ->  color.fg-muted  #83827d | #b7b5a9
+  ...
+The theme's own colors fail WCAG 2.2 AA in 1 place, kept as they are:
+- [light] fg-muted (#83827d) on bg, surface: 3.65:1 at worst, needs 4.5:1. Passes with fg-muted #6a6964.
+```
+
+- **Your values are kept exactly**, as [overrides](#overrides) on a brief with your brand color. Colors that fail contrast are reported; `--fix-contrast` moves them just far enough to pass. White text on a button stays white, and the button gets deeper.
+- **Roles your theme lacks are chosen to fit it**, such as a hover state or a border for inputs, and never add a contrast failure of their own unless your fill and its hover are too far apart for any text to work on both.
+- **Names are not guessed at.** A variable is placed when every word of its name is understood and its value fits (`--muted` can be text or a fill). The rest are listed with the reason.
+
+Not imported: shadows, spacing scales, chart and sidebar colors, a second accent, `color-mix()`, variables on components, and Tailwind v3's JavaScript config. Type sizes, spacing and shadows the theme does not define come from the default style, or the one you name with `--style`.
+
+After an import, emit a target for your stack. The shadcn output uses the names you already have. The others use Kaava's, so keep the old stylesheet until your code has moved over.
+
 ### Scanning for hard-coded values
 
 `kaava_scan`, or `npx kaava-mcp scan`, reads the project's code and lists the values that bypass the system:
@@ -198,17 +233,17 @@ The shadcn output is checked against a fresh `shadcn init` (CLI 4.24, Vite, Radi
 
 ## Notes
 
-- Kaava writes only inside the project root: the workspace root your MCP client exposes, or the directory the server starts in. Every writing tool accepts `dryRun`.
+- Kaava writes only inside the project root: the workspace root your MCP client exposes, or the directory the server starts in. Every writing tool accepts `dryRun`, except `kaava_import_system`, which only reports unless you pass `write: true`.
 - `kaava.json` and the emitted files are generated. Change them through the tools; hand edits are overwritten on the next update.
 - `kaava_create_system` refuses to replace an existing system unless you pass `overwrite: true`.
 - `kaava_emit` never replaces a file it did not generate (your own `tokens.css`, say) unless you pass `overwrite: true`, and it does not follow symlinks out of the project.
 
 ## Roadmap
 
-- **Next targets**: a [MUI](https://mui.com/material-ui/customization/theming/) `createTheme` output.
-- **0.3** Components: framework-neutral specs and shared styles with thin React, Vue, Svelte and HTML wrappers.
-- **0.4** Import an existing system from CSS variables, Tailwind config or DTCG files.
-- **0.5** Import from Figma and Storybook.
+- Import from [DTCG](https://www.designtokens.org/) token files, which also covers what Figma plugins export.
+- A [MUI](https://mui.com/material-ui/customization/theming/) `createTheme` output.
+
+A component library is not planned: Kaava themes the one you use.
 
 ## Programmatic use
 

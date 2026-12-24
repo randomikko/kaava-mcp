@@ -167,6 +167,23 @@ describe('kaava-mcp command line', () => {
     expect((await kaava('--version')).out).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
+  it('import reports first and writes with --write', async () => {
+    await writeFile(path.join(dir, 'theme.css'), ':root { --primary: #1e9df1; --on-primary: #ffffff; --bg: #ffffff; }');
+    const report = await kaava('import', 'theme.css');
+    expect(report).toMatchObject({ code: 0, err: '' });
+    expect(report.out).toContain('add --fix-contrast');
+    expect(report.out).toContain('run the same import with --write.');
+    expect(report.out).not.toMatch(/kaava_|darkMode|: true/);
+    expect(await exists('kaava.json')).toBe(false);
+
+    const written = await kaava('import', 'theme.css', '--write', '--fix-contrast', '--brand', '#0f766e');
+    expect(written.out).toContain('run kaava-mcp emit css design-md preview');
+    expect(JSON.parse(await read('kaava.json')).brief.brandColor).toBe('#0f766e');
+
+    await writeFile(path.join(dir, 'plain.css'), ':root { --bg: #ffffff; }');
+    expect((await kaava('import', 'plain.css')).err).toContain('Pass --brand');
+  });
+
   it('reports mistakes in the command with exit code 2, before touching the project', async () => {
     const cases: [string[], string][] = [
       [['frob'], 'Unknown command "frob"'],
@@ -184,6 +201,7 @@ describe('kaava-mcp command line', () => {
       [['tokens', '--mode', 'dim'], '--mode must be one of light, dark'],
       [['contrast', '#000'], 'contrast needs two colors'],
       [['scan', '--limit', 'all'], '--limit must be a whole number'],
+      [['import'], 'import needs the stylesheet'],
     ];
     for (const [args, message] of cases) {
       const result = await kaava(...args);

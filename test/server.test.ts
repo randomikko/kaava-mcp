@@ -41,6 +41,7 @@ describe('kaava MCP server', () => {
       'kaava_create_system',
       'kaava_emit',
       'kaava_get_tokens',
+      'kaava_import_system',
       'kaava_scan',
       'kaava_update_system',
     ]);
@@ -198,6 +199,37 @@ describe('kaava MCP server', () => {
     const weak = await call('kaava_check_contrast', { foreground: 'palette.neutral.300', background: 'color.bg' });
     expect(weak.text).toContain('System text colors that pass on this background: color.fg #');
     expect((await call('kaava_check_contrast', { foreground: 'space.4', background: '#fff' })).text).toContain('not a color');
+  });
+
+  it('imports an existing theme, and writes only when told to', async () => {
+    await writeFile(path.join(dir, 'theme.css'), ':root { --primary: #0f766e; --bg: #fffdf8; --text: #1c1917; --text-muted: #a8a29e; --border-radius: 6px; } .dark { --primary: #2dd4bf; --bg: #0b1210; --text: #f5f5f4; }');
+    const report = await call('kaava_import_system', { files: ['theme.css'], name: 'Acme' });
+    expect(report.isError).toBe(false);
+    expect(report.text).toContain('--text-muted');
+    expect(report.text).toContain('fg-muted (#a8a29e) on');
+    expect(report.text).toContain('Nothing written.');
+    await expect(read('kaava.json')).rejects.toThrow();
+
+    const written = await call('kaava_import_system', { files: ['theme.css'], name: 'Acme', fixContrast: true, write: true });
+    expect(written.text).toContain('Contrast: every pair Kaava checks passes');
+    expect(written.text).toContain('call kaava_emit with ["css", "design-md", "preview"]');
+    expect(JSON.parse(await read('kaava.json'))).toMatchObject({ name: 'Acme', brief: { brandColor: '#0f766e', accent: '#0f766e' } });
+    expect((await call('kaava_audit', { failuresOnly: true })).text).toMatch(/^Contrast: all \d+ checked pairs pass/);
+
+    // The labels describe the imported corners, not the style's.
+    expect((await call('kaava_update_system', { brief: { description: 'x' } })).text).toContain('radius 6px');
+    expect((await call('kaava_import_system', { files: ['theme.css'], write: true })).text).toContain('overwrite: true');
+  });
+
+  it('imports files in the order given and not its own output', async () => {
+    await writeFile(path.join(dir, 'b.css'), ':root { --primary: #0f766e; }');
+    await writeFile(path.join(dir, 'a.css'), ':root { --primary: #7c3aed; }');
+    expect((await call('kaava_import_system', { files: ['b.css', 'a.css'] })).text).toContain('Brand color: #7c3aed');
+    expect((await call('kaava_import_system', { files: ['a.css', 'b.css'] })).text).toContain('Brand color: #0f766e');
+    await call('kaava_create_system', { brandColor: '#4f46e5' });
+    await call('kaava_emit', { targets: ['css'] });
+    expect((await call('kaava_import_system', { files: ['kaava/tokens.css'] })).text).toContain('Kaava did not generate');
+    expect((await call('kaava_import_system', { files: ['../x.css'] })).isError).toBe(true);
   });
 
   it('returns actionable errors', async () => {
