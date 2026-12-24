@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.0](https://github.com/randomikko/kaava-mcp/compare/v0.3.0...v0.4.0) (2026-12-24)
+
+
+### Features
+
+* import an existing theme from CSS variables ([c994f25](https://github.com/randomikko/kaava-mcp/commit/c994f25a0626209678d49195d69a753b8c29ef96))
+* import an existing theme from CSS variables ([a8a5688](https://github.com/randomikko/kaava-mcp/commit/a8a56884755be74726a007a94baacbbbc3cb9bd0))
+
+
+### Bug Fixes
+
+* describe corners and type from the tokens, so overrides count ([6f4af1c](https://github.com/randomikko/kaava-mcp/commit/6f4af1cba536f2c28a559c091501928e1f917e72))
+* keep a danger color that was set by hand in the shadcn output ([9b2f604](https://github.com/randomikko/kaava-mcp/commit/9b2f60413aa6d49de8b7f2fd276174f6681c9d1d))
+* keep hex colors exact and get past invalid color functions ([f190c89](https://github.com/randomikko/kaava-mcp/commit/f190c8964dfab45fafc6535a04f506e0c5f14437))
+
 ## [0.3.0](https://github.com/randomikko/kaava-mcp/compare/v0.2.2...v0.3.0) (2026-12-23)
 
 
