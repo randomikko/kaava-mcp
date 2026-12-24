@@ -490,7 +490,7 @@ function summarize(system: KaavaSystem): string {
     .map(([p, t]) => `${p.split('.')[2]} ${cssValue(t, (q) => q)}`);
   const overrides = Object.keys(system.overrides ?? {});
   return [
-    `"${system.name}" · ${traits(b).join(' · ')} · ${layers.dark ? 'light + dark' : 'light only'}`,
+    `"${system.name}" · ${traits(b, layers).join(' · ')} · ${layers.dark ? 'light + dark' : 'light only'}`,
     `Style: ${b.style.name} by ${b.style.author}. ${b.style.description}`,
     '',
     `Colors (light${layers.dark ? ' | dark' : ''}):`,

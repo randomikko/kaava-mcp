@@ -66,7 +66,7 @@ export function emitPreview(system: KaavaSystem, layers: Layers): string {
     .map((s) => `<div class="shape elevated" style="box-shadow:var(--shadow-${s})"><code>${s}</code></div>`)
     .join('');
 
-  const chips = traits(b)
+  const chips = traits(b, layers)
     .map((c) => `<span class="chip">${escapeHtml(c)}</span>`)
     .join('');
 
