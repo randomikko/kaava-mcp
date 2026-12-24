@@ -232,6 +232,33 @@ describe('kaava MCP server', () => {
     expect((await call('kaava_import_system', { files: ['../x.css'] })).isError).toBe(true);
   });
 
+  it('imports token files: a resolver with the files it names, or a folder', async () => {
+    const color = ($value: string) => ({ $type: 'color', $value });
+    await mkdir(path.join(dir, 'design-tokens/themes'), { recursive: true });
+    await writeFile(path.join(dir, 'design-tokens/base.json'), JSON.stringify({ color: { brand: color('#0f766e'), bg: color('#ffffff') } }));
+    await writeFile(path.join(dir, 'design-tokens/themes/dark.json'), JSON.stringify({ color: { bg: color('#0b1210') } }));
+    const folder = await call('kaava_import_system', { files: ['design-tokens'] });
+    expect(folder.text).toContain('2 design tokens');
+    expect(folder.text).toContain('color.bg  #ffffff | #0b1210');
+
+    await writeFile(path.join(dir, 'acme.resolver.json'), JSON.stringify({
+      resolutionOrder: [
+        { type: 'set', name: 'base', sources: [{ $ref: 'design-tokens/base.json' }] },
+        { type: 'modifier', name: 'theme', contexts: { light: [], dark: [{ $ref: './design-tokens/themes/dark.json' }] } },
+      ],
+    }));
+    const written = await call('kaava_import_system', { files: ['acme.resolver.json'], write: true });
+    expect(written.text).toContain('Read acme.resolver.json, design-tokens/base.json, design-tokens/themes/dark.json');
+    expect(JSON.parse(await read('kaava.json')).overrides).toMatchObject({ 'dark:color.bg': '#0b1210' });
+
+    await writeFile(path.join(dir, 'away.resolver.json'), JSON.stringify({ resolutionOrder: [{ type: 'set', name: 'x', sources: [{ $ref: '../../etc/x.json' }] }] }));
+    expect((await call('kaava_import_system', { files: ['away.resolver.json'] })).isError).toBe(true);
+    // Other JSON in a folder is configuration.
+    await mkdir(path.join(dir, 'src'));
+    await writeFile(path.join(dir, 'src/config.json'), '{"color":{"brand":{"$value":"#fff"}}}');
+    expect((await call('kaava_import_system', { files: ['src'] })).text).toContain('Nothing to import');
+  });
+
   it('returns actionable errors', async () => {
     expect((await call('kaava_emit', { targets: ['css'] })).text).toContain('Create a design system first');
     const bad = await call('kaava_create_system', { brandColor: 'blurple-ish' });

@@ -274,6 +274,12 @@ export function readColor(value: string): ColorValue | undefined {
     if (!p1 && !p2 && [a, b, c].every((n) => Number(n) <= 255)) return readCssColor(`rgb(${a} ${b} ${c})`);
     return undefined;
   }
+  // Sass and Tokens Studio put a whole color in front of the opacity.
+  const faded = /^rgba?\(\s*(#[\da-f]{3,8})\s*,\s*([\d.]+)(%?)\s*\)$/i.exec(text);
+  if (faded) {
+    const color = readCssColor(faded[1]!);
+    return color && { ...color, alpha: Math.min(1, Number(faded[2]) / (faded[3] ? 100 : 1)) };
+  }
   // culori also takes hex digits without the `#`, which would turn `400` and `add` into colors.
   return /^[0-9a-f]+$/i.test(text) ? undefined : readCssColor(text);
 }

@@ -9,15 +9,15 @@ export type Subject = (typeof SUBJECTS)[number];
 /** Words that mean the same, by the word used in the tables below. */
 const SYNONYMS: Record<string, string[]> = {
   primary: ['brand'],
-  success: ['positive'],
+  success: ['positive', 'good'],
   warning: ['warn', 'attention', 'caution'],
-  danger: ['error', 'destructive', 'critical', 'negative'],
+  danger: ['error', 'destructive', 'critical', 'negative', 'bad'],
   info: ['informative', 'information'],
   bg: ['background', 'fill', 'filled'],
   page: ['canvas', 'body', 'app'],
   surface: ['card', 'panel', 'paper', 'elevated', 'raised'],
   fg: ['foreground', 'text', 'ink', 'content'],
-  muted: ['subtle', 'soft', 'weak', 'quiet', 'dim', 'alt'],
+  muted: ['subtle', 'soft', 'weak', 'quiet', 'dim', 'alt', 'alternative', 'variant', 'container'],
   border: ['outline', 'stroke', 'divider', 'separator', 'line'],
   strong: ['emphasis', 'solid', 'bold'],
   ring: ['focus'],
@@ -29,7 +29,7 @@ const SYNONYMS: Record<string, string[]> = {
 };
 const CANONICAL = new Map(Object.entries(SYNONYMS).flatMap(([word, others]) => [[word, word], ...others.map((o) => [o, word])] as [string, string][]));
 /** Words that say nothing about the role. */
-const FILLER = new Set(['color', 'colour', 'clr', 'default', 'base', 'main', 'rest', 'value', 'theme']);
+const FILLER = new Set(['color', 'colour', 'clr', 'default', 'base', 'main', 'rest', 'value', 'theme', 'enabled', 'interactive', 'static', 'intent', 'sentiment', 'feedback']);
 
 const VOCABULARY = new Set([...CANONICAL.keys(), ...FILLER, 'secondary', 'font', 'radius', 'rounded', 'space', 'spacing', 'shadow', 'size', 'duration', 'chart', 'sidebar']);
 
@@ -61,11 +61,11 @@ const table = (entries: Record<string, string[]>): Map<string, string> =>
 
 const NEUTRAL_ROLES = table({
   bg: ['bg', 'page', 'page bg'],
-  surface: ['surface', 'surface bg'],
+  surface: ['surface', 'surface bg', 'page surface'],
   'surface-muted': ['surface muted', 'bg muted', 'surface bg muted', 'bg secondary', 'surface secondary', 'surface bg secondary'],
   fg: ['fg', 'fg page', 'fg surface', 'fg strong'],
   'fg-muted': ['fg muted', 'fg secondary'],
-  border: ['border'],
+  border: ['border', 'border surface', 'border page'],
   'border-strong': ['border strong', 'border input'],
   ring: ['ring', 'border ring'],
   'primary-text': ['link', 'fg link'],
@@ -102,11 +102,16 @@ export function colorRole(words: string[]): Reading | undefined {
   });
   if (known.length === 0) return undefined;
   // Material: `on-surface` is the text on it. `bg-inverse` is not.
-  if (words[0] === 'on' && /^(?:muted )?(?:bg|surface|page)$/.test(key(known.slice(1)))) return known.includes('muted') ? 'fg-muted' : 'fg';
+  if (known[0] === 'on' && words.find((w) => !FILLER.has(w)) === 'on' && /^(?:muted )?(?:bg|surface|page)$/.test(key(known.slice(1)))) return known.includes('muted') ? 'fg-muted' : 'fg';
 
   const subjects = known.filter((w) => (SUBJECTS as readonly string[]).includes(w) || w === 'secondary');
-  const neutral = NEUTRAL_ROLES.get(key(known));
-  if (key(known) === 'muted') return 'muted?';
+  // A plain interactive color is that of a neutral button, and `warning-alternative` can be any other shade.
+  if (!subjects.some((s) => s !== 'secondary') && words.some((w) => /^(?:interactive|intent)$/.test(w))) return undefined;
+  if (subjects.length && words.some((w) => /^(?:alternative|variant)$/.test(w))) return undefined;
+  // `background-surface-neutral` is the plain one next to `-brand`. A neutral fill is a button.
+  const plain = known.length > 1 && !subjects.length && !words.some((w) => /^fill(?:ed)?$/.test(w)) ? known.filter((w) => w !== 'neutral') : known;
+  const neutral = NEUTRAL_ROLES.get(key(plain));
+  if (/^muted(?: page)?$/.test(key(plain))) return 'muted?';
   if (neutral && !/foreground|content/.test(words.at(-1)!)) return neutral;
   if (neutral && subjects.length === 0) return neutral;
   if (subjects.length !== 1) return undefined;
@@ -116,6 +121,8 @@ export function colorRole(words: string[]): Reading | undefined {
   // `primary-foreground` and `primary-content` sit on the fill; `fgColor-primary` and `primary-text` may not.
   if (/^(?:foreground|content)$/.test(words.at(-1)!) && CANONICAL.get(words[0]!) !== 'fg') rest = [...rest, 'on'];
   if (key(rest) === 'fg') return `${subject}-text?`;
+  // `surface-danger` is a tint; `surface-primary` is as likely the main surface.
+  if (key(rest) === 'surface') return subject === 'primary' || subject === 'accent' ? undefined : `${subject}-subtle`;
   return SUBJECT_ROLES.get(key(rest))?.replace('*', subject);
 }
 
@@ -132,6 +139,7 @@ export function rampStep(words: string[]): { stem: string; step: string } | unde
 /** The Kaava ramp a scale is named after, when its name says so. */
 export function rampFor(stem: string): string | undefined {
   const word = CANONICAL.get(stem) ?? stem;
+  if (word === 'key') return 'primary';
   return word === 'neutral' || (SUBJECTS as readonly string[]).includes(word) ? word : undefined;
 }
 

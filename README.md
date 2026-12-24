@@ -70,7 +70,7 @@ What happens:
 
 > Import the theme in src/index.css into Kaava.
 
-`kaava_import_system`, or `npx kaava-mcp import src/index.css`, reads the CSS variables you have and keeps them: colors, color scales, fonts, type sizes and corners. See [Importing an existing theme](#importing-an-existing-theme).
+`kaava_import_system`, or `npx kaava-mcp import src/index.css`, reads the CSS variables or design token files you have and keeps them: colors, color scales, fonts, type sizes and corners. See [Importing an existing theme](#importing-an-existing-theme).
 
 ## Command line
 
@@ -85,7 +85,7 @@ That writes `kaava.json` plus `tokens.css`, `DESIGN.md` and `preview.html` into 
 | Command | What it does |
 |---|---|
 | `init --brand <color> [brief options]` | Create the system and write the outputs. `--targets tailwind,design-md` and `--out src/styles` choose what goes where. |
-| `import <stylesheet>... [--fix-contrast] [--write]` | Turn [the theme you have](#importing-an-existing-theme) into a system. Only reports until you add `--write`. |
+| `import <file>... [--fix-contrast] [--write]` | Turn [the theme you have](#importing-an-existing-theme) into a system. Only reports until you add `--write`. |
 | `update [brief options] [--set <token>=<value>] [--unset <token>]` | Change the brief or override single tokens. Regenerates the outputs. |
 | `emit <target>...` | Write more outputs: `css`, `tailwind`, `shadcn`, `scss`, `ts`, `dtcg`, `design-md`, `preview`. |
 | `tokens [<path>]` | List token groups, or the tokens under a path such as `color` or `font.size`. |
@@ -103,7 +103,7 @@ Without a command, `kaava-mcp` runs as the MCP server.
 | Tool | What it does |
 |---|---|
 | `kaava_create_system` | Brief → full design system saved to `kaava.json`. Only `brandColor` is required. |
-| `kaava_import_system` | Existing CSS variables → design system. Reports what it keeps, what it cannot place and which colors fail contrast; saves only when told to. |
+| `kaava_import_system` | Existing CSS variables or token files → design system. Reports what it keeps, what it cannot place and which colors fail contrast; saves only when told to. |
 | `kaava_update_system` | Patch the brief, or override single tokens. Regenerates emitted files. |
 | `kaava_get_tokens` | Look up tokens by path (`color`, `font.size`, `palette.primary`, …). |
 | `kaava_emit` | Write `css`, `tailwind`, `shadcn`, `scss`, `ts`, `dtcg`, `design-md`, `preview` outputs. |
@@ -165,9 +165,16 @@ Keys are token paths; prefix semantic colors with `light:` or `dark:` to target 
 ```sh
 npx kaava-mcp import src/index.css           # report only
 npx kaava-mcp import src/index.css --write   # save kaava.json
+npx kaava-mcp import tokens/                 # token files work too
 ```
 
-It reads custom properties set for the whole page: shadcn/ui themes, Tailwind v4 `@theme`, daisyUI themes, and your own variables on `:root`, with a dark theme under `.dark`, `[data-theme="dark"]` or `prefers-color-scheme`. `var()` chains and simple `calc()` are worked out.
+From stylesheets it reads custom properties set for the whole page: shadcn/ui themes, Tailwind v4 `@theme`, daisyUI themes, and your own variables on `:root`, with a dark theme under `.dark`, `[data-theme="dark"]` or `prefers-color-scheme`. `var()` chains and simple `calc()` are worked out.
+
+From JSON it reads [DTCG](https://www.designtokens.org/tr/2025.10/format/) tokens, including aliases, `$extends` and Figma's exports, and the older `value` files of Tokens Studio and Style Dictionary. Light and dark can be:
+
+- files, such as `light.json` and `dark.json`, or `tokens.json` with `tokens.dark.json` on top
+- groups or Tokens Studio sets named `light` and `dark`
+- a [resolver](https://www.designtokens.org/tr/2025.10/resolver/) file: name only that one, and the files it refers to are read too
 
 ```
 Carried over (5), light | dark:
@@ -183,9 +190,9 @@ The theme's own colors fail WCAG 2.2 AA in 1 place, kept as they are:
 - **Roles your theme lacks are chosen to fit it**, such as a hover state or a border for inputs, and never add a contrast failure of their own unless your fill and its hover are too far apart for any text to work on both.
 - **Names are not guessed at.** A variable is placed when every word of its name is understood and its value fits (`--muted` can be text or a fill). The rest are listed with the reason.
 
-Not imported: shadows, spacing scales, chart and sidebar colors, a second accent, `color-mix()`, variables on components, and Tailwind v3's JavaScript config. Type sizes, spacing and shadows the theme does not define come from the default style, or the one you name with `--style`.
+Not imported: shadows, spacing scales, text styles (their fonts are used if the tokens name none), chart and sidebar colors, a second accent, `color-mix()`, variables on components, and Tailwind v3's JavaScript config. Type sizes, spacing and shadows the theme does not define come from the default style, or the one you name with `--style`.
 
-After an import, emit a target for your stack. The shadcn output uses the names you already have. The others use Kaava's, so keep the old stylesheet until your code has moved over.
+After an import, emit a target for your stack. The shadcn output uses the names you already have. The others use Kaava's, so keep the old files until your code has moved over. `dtcg` writes token files again.
 
 ### Scanning for hard-coded values
 
@@ -240,7 +247,6 @@ The shadcn output is checked against a fresh `shadcn init` (CLI 4.24, Vite, Radi
 
 ## Roadmap
 
-- Import from [DTCG](https://www.designtokens.org/) token files, which also covers what Figma plugins export.
 - A [MUI](https://mui.com/material-ui/customization/theming/) `createTheme` output.
 
 A component library is not planned: Kaava themes the one you use.

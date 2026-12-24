@@ -34,7 +34,7 @@ With a command it works on the project in the current directory:
 
   kaava-mcp init --brand <color> [brief options] [--targets css,design-md,preview] [--out kaava]
       Create kaava.json and write the outputs. --overwrite replaces an existing system.
-  kaava-mcp import <stylesheet>... [--fix-contrast] [--write] [--overwrite]
+  kaava-mcp import <file>... [--fix-contrast] [--write] [--overwrite]
       Turn the CSS variables a project already has into a system. Only reports until --write is given.
       Also takes --brand, --style, --name and --description.
   kaava-mcp update [brief options] [--set <token>=<value>]... [--unset <token>]...
@@ -279,7 +279,7 @@ async function run(argv: string[], io: CliIO): Promise<number> {
       break;
     }
     case 'import': {
-      if (positionals.length === 0) throw new UsageError('import needs the stylesheet that defines the theme: kaava-mcp import src/index.css');
+      if (positionals.length === 0) throw new UsageError('import needs the stylesheet or token files that define the theme: kaava-mcp import src/index.css');
       calls.push({
         tool: 'kaava_import_system',
         args: { files: positionals, ...briefFrom(values), fixContrast: values['fix-contrast'], write: values.write, overwrite: values.overwrite },
