@@ -63,7 +63,7 @@ export async function readSources(root: string, accepts: (file: string) => boole
   const found = new Set<string>();
   for (const start of await Promise.all(paths.map(locate))) {
     if ((await lstat(start)).isFile()) {
-      if (!accepts(start)) throw new Error(`${path.relative(realRoot, start)} is not a kind of file Kaava can scan.`);
+      if (!accepts(start)) throw new Error(`${path.relative(realRoot, start)} is not a kind of file Kaava can read here.`);
       found.add(start);
       continue;
     }

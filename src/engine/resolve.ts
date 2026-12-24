@@ -1,5 +1,5 @@
 import { SYSTEM_VERSION, type Brief, type EmitTarget } from '../schema.js';
-import { DEFAULT_STYLE_ID, getStyle, type Style, type SurfaceStep } from '../style.js';
+import { DEFAULT_STYLE_ID, getStyle, TYPE_STEPS, type Style, type SurfaceStep } from '../style.js';
 import {
   alias,
   aliasPath,
@@ -7,6 +7,7 @@ import {
   resolveToken,
   toTree,
   type ColorValue,
+  type Dimension,
   type Flat,
   type Token,
   type TokenGroup,
@@ -93,15 +94,22 @@ export function resolveBrief(brief: Brief): ResolvedBrief {
 }
 
 /** Short labels describing a resolved system, for summaries, DESIGN.md and the preview. */
-export function traits(b: ResolvedBrief): string[] {
+export function traits(b: ResolvedBrief, { base }: Layers): string[] {
   const { style } = b;
-  const controlRadius = style.shape.control === 'full' ? 'pill controls' : `radius ${style.shape.control === 'none' ? 0 : style.shape.radius[style.shape.control]}px`;
+  // From the tokens rather than the style, so overrides count.
+  const px = (path: string): number => {
+    const { value, unit } = resolveToken(path, [base]).$value as Dimension;
+    return Number((unit === 'px' ? value : value * 16).toFixed(1));
+  };
+  const corner = px('radius.control');
+  const sizes = typeSizes(style.type.scale);
+  const ownSizes = TYPE_STEPS.some((step, i) => Math.abs(px(`font.size.${step}`) - sizes[i]! * 16) > 0.1);
   const flat = Object.values(style.elevation).every((layers) => layers.every((layer) => layer[3] === 0));
   return [
     b.styleId === DEFAULT_STYLE_ID ? 'default style' : `${style.name} style`,
     b.density,
-    controlRadius,
-    'ratio' in style.type.scale ? `type scale ${style.type.scale.ratio}` : `hand-set type (${typeSizes(style.type.scale)[2]}rem base)`,
+    corner >= 100 ? 'pill controls' : `radius ${corner}px`,
+    'ratio' in style.type.scale && !ownSizes ? `type scale ${style.type.scale.ratio}` : `hand-set type (${px('font.size.base') / 16}rem base)`,
     flat ? 'flat' : 'shadows',
   ];
 }
@@ -123,6 +131,26 @@ const color = ($value: TokenValue, $description?: string): Token => ({
   ...($description ? { $description } : {}),
 });
 
+interface Shade {
+  value: TokenValue;
+  hex: string;
+}
+const WHITE: Shade = { value: alias('palette.white'), hex: '#ffffff' };
+const BLACK: Shade = { value: alias('palette.black'), hex: '#000000' };
+
+/** Text color for a solid fill: soft white/near-black if they pass AA, otherwise pure white/black. */
+export function textOn(fill: string, nearBlack: Shade): Shade {
+  const soft = [WHITE, nearBlack].sort((a, b) => wcag(b.hex, fill) - wcag(a.hex, fill))[0]!;
+  if (wcag(soft.hex, fill) >= 4.5) return soft;
+  return wcag(WHITE.hex, fill) >= wcag(BLACK.hex, fill) ? WHITE : BLACK;
+}
+
+/** Hover state of a solid fill. It moves away from the text color, so contrast only ever improves. */
+export function hoverOf([l, c, h]: ColorValue['components'], text: string): ColorValue {
+  const textIsLight = wcag(text, '#000000') > wcag(text, '#ffffff');
+  return oklch(Math.min(0.98, Math.max(0.1, l + (textIsLight ? -0.06 : 0.06))), c, h);
+}
+
 function semanticColors(
   mode: Mode,
   palettes: Record<PaletteName, Ramp>,
@@ -132,8 +160,6 @@ function semanticColors(
   const out: Flat = new Map();
   const light = mode === 'light';
   const ref = (name: PaletteName, step: RampStep) => ({ value: alias(`palette.${name}.${step}`), hex: palettes[name][step].hex });
-  const WHITE = { value: alias('palette.white'), hex: '#ffffff' };
-  const BLACK = { value: alias('palette.black'), hex: '#000000' };
 
   /** First ramp step, in preference order, that reaches `min` contrast on every background. */
   const pick = (name: PaletteName, order: RampStep[], backgrounds: string[], min: number) => {
@@ -144,12 +170,7 @@ function semanticColors(
     return ref(name, order.at(-1)!);
   };
 
-  /** Text color for a solid fill: soft white/near-black if they pass AA, otherwise pure white/black. */
-  const onColor = (bg: string) => {
-    const soft = [WHITE, ref('neutral', 950)].sort((a, b) => wcag(b.hex, bg) - wcag(a.hex, bg))[0]!;
-    if (wcag(soft.hex, bg) >= 4.5) return soft;
-    return wcag(WHITE.hex, bg) >= wcag(BLACK.hex, bg) ? WHITE : BLACK;
-  };
+  const onColor = (bg: string) => textOn(bg, ref('neutral', 950));
 
   const at = (step: SurfaceStep) => (step === 'white' ? WHITE : step === 'black' ? BLACK : ref('neutral', step));
   const bg = at(surfaceSteps.bg);
@@ -182,9 +203,7 @@ function semanticColors(
 
   const solidRole = (role: string, name: PaletteName, solid: { value: TokenValue; hex: string }, l: number, c: number, h: number, label: string) => {
     const on = onColor(solid.hex);
-    // Hover moves away from the text color, so contrast only ever improves.
-    const onIsLight = wcag(on.hex, '#000000') > wcag(on.hex, '#ffffff');
-    const hover = oklch(Math.min(0.98, Math.max(0.1, l + (onIsLight ? -0.06 : 0.06))), c, h);
+    const hover = hoverOf([l, c, h], on.hex);
     const subtle = light ? ref(name, 100) : ref(name, 900);
     out.set(`color.${role}`, color(solid.value, `${label} fill: buttons, active states.`));
     out.set(`color.${role}-hover`, color(hover, `Hover/pressed state of ${role}.`));

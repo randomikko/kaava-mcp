@@ -24,8 +24,10 @@ import {
   SYSTEM_FILE,
   writeProjectFile,
 } from './project.js';
-import { createScanner, isScannable, scanReport } from './scan.js';
-import { readSources } from './sources.js';
+import { importTheme } from './import/index.js';
+import { importReport } from './import/report.js';
+import { createScanner, CSS_FILE, isScannable, scanReport } from './scan.js';
+import { readSources, type SourceFile } from './sources.js';
 import { briefSchema, briefShape, EMIT_TARGETS, type Brief, type EmitTarget } from './schema.js';
 import { aliasPath, cssValue, isAlias, resolveToken, type ColorValue, type Flat } from './tokens.js';
 import { DEFAULT_STYLE_ID, styles } from './style.js';
@@ -36,7 +38,7 @@ const INSTRUCTIONS = `Kaava generates and maintains a project's design system.
 You supply the brand color and pick a style; Kaava computes the full token set deterministically: OKLCH color ramps, semantic light/dark roles that are contrast-checked, type scale, spacing, radii, shadows, motion.
 
 Typical flow:
-1. kaava_create_system with a brief -> writes kaava.json (the source of truth) in the project root.
+1. kaava_create_system with a brief -> writes kaava.json (the source of truth) in the project root. If the project already has a theme in CSS variables, use kaava_import_system on that stylesheet instead, so its colors, fonts and corners are kept.
 2. kaava_emit -> writes tokens for the project's stack (css, tailwind, shadcn, scss, ts, dtcg) and DESIGN.md with usage rules.
 3. Read DESIGN.md (or kaava_get_tokens) before writing UI, and use tokens instead of hard-coded values.
 4. kaava_update_system to adjust the brief or override single tokens; previously emitted files are regenerated.
@@ -184,6 +186,60 @@ export function createServer(options: ServerOptions = {}): McpServer {
         regenerated.length
           ? `Regenerated ${regenerated.length} emitted file(s) in ${system.emit!.outDir}/.`
           : 'Next: call kaava_emit with the targets for this project (e.g. ["css", "design-md"] or ["tailwind", "design-md"]).',
+      ].join('\n');
+    },
+  );
+
+  tool(
+    'kaava_import_system',
+    {
+      title: 'Import an existing theme',
+      description:
+        'Turn the CSS variables a project already has into a design system: a shadcn/ui theme, a Tailwind v4 @theme, or custom properties on :root with a dark theme under .dark, [data-theme="dark"] or prefers-color-scheme. Colors, color scales, fonts, type sizes and corner radii are kept exactly; roles the theme lacks are chosen to fit them. Returns what was carried over, what was not and why, and which of the existing colors fail contrast. Writes nothing unless write is true: show the user the report first.',
+      inputSchema: {
+        files: z.array(z.string()).min(1).describe('Stylesheets that define the theme, relative to the project root, in the order they load, e.g. ["src/index.css"].'),
+        brandColor: briefShape.brandColor.optional().describe('Use this as the brand color instead of the one found, or when none was found.'),
+        name: briefShape.name,
+        description: briefShape.description,
+        style: briefShape.style.describe('Style for what the theme does not define: spacing, control heights, shadows, motion. Default: a neutral one.'),
+        fixContrast: z.boolean().optional().describe('Move colors that fail contrast just far enough to pass. Default: keep every color as it is and report.'),
+        write: z.boolean().optional().describe('Save the result as kaava.json. Default false: only report.'),
+        overwrite: z.boolean().optional().describe('Replace an existing kaava.json when writing.'),
+        projectRoot: projectRootArg,
+      },
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ files, write, overwrite, projectRoot: requested, ...options }) => {
+      const root = await projectRoot(requested);
+      const existing = await readSystem(root).catch(() => 'invalid' as const);
+      if (existing && write && !overwrite) {
+        throw new Error(`${root} already has a ${SYSTEM_FILE}. Pass overwrite: true to replace it with the imported theme.`);
+      }
+      // One at a time: the order they load in decides which declaration wins.
+      const sources = new Map<string, SourceFile>();
+      for (const file of files) for (const source of await readSources(root, (f) => CSS_FILE.test(f), [file])) sources.set(source.file, source);
+      if (!sources.size) throw new Error(`Nothing to import from ${files.join(', ')}: no stylesheet there that Kaava did not generate itself.`);
+
+      const result = importTheme([...sources.values()], options);
+      const report = importReport(result, [...sources.keys()]);
+      const fixable = result.problems.some((p) => p.fix) && !options.fixContrast;
+      const fixHint = fixable ? ['To move the failing colors just far enough to pass, add fixContrast: true.'] : [];
+      if (!write) return [report, '', ...fixHint, `Nothing written. To save this as ${SYSTEM_FILE}, run the same import with write: true${existing ? ' and overwrite: true' : ''}.`].join('\n');
+
+      const system = buildSystem(result.brief, result.overrides, existing && existing !== 'invalid' ? existing.emit : undefined);
+      const outputs = await planOutputs(root, system, system.emit);
+      const file = await writeProjectFile(root, SYSTEM_FILE, serializeSystem(system));
+      const regenerated = await writeAll(root, outputs);
+      const target = { shadcn: 'shadcn', tailwind: 'tailwind', css: 'css' }[result.format];
+      return [
+        `Created ${file}`,
+        '',
+        report,
+        '',
+        ...(regenerated.length ? [`Regenerated ${regenerated.length} emitted file(s) in ${system.emit!.outDir}/.`] : [`Next: call kaava_emit with ["${target}", "design-md", "preview"].`]),
+        result.format === 'shadcn'
+          ? 'The emitted theme uses the same variable names, so components keep working once the old blocks are deleted.'
+          : 'The emitted file names its variables after the tokens above (color.bg is --color-bg). Keep the old stylesheet until the code uses the new names.',
       ].join('\n');
     },
   );
@@ -465,7 +521,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
               .filter((s) => s.id !== DEFAULT_STYLE_ID)
               .map((s) => `${s.id} (${s.description.split(':')[0]!.toLowerCase()})`)
               .join(', ')}.
-3. Call kaava_create_system. Read the contrast report; if anything fails, adjust and say what you changed.
+3. If the project already defines a theme in CSS variables, call kaava_import_system on that stylesheet, show me the report, and write it once I agree. Otherwise call kaava_create_system. Read the contrast report; if anything fails, adjust and say what you changed.
 4. Call kaava_emit with the targets that match the stack, always including "design-md".
 5. Wire it in: import the emitted file at the app entry, and add a line to CLAUDE.md / AGENTS.md pointing at DESIGN.md.
 6. If the project already has UI code, run kaava_scan and tell me how many hard-coded values it found; replace them only if I ask.
@@ -490,7 +546,7 @@ function summarize(system: KaavaSystem): string {
     .map(([p, t]) => `${p.split('.')[2]} ${cssValue(t, (q) => q)}`);
   const overrides = Object.keys(system.overrides ?? {});
   return [
-    `"${system.name}" · ${traits(b).join(' · ')} · ${layers.dark ? 'light + dark' : 'light only'}`,
+    `"${system.name}" · ${traits(b, layers).join(' · ')} · ${layers.dark ? 'light + dark' : 'light only'}`,
     `Style: ${b.style.name} by ${b.style.author}. ${b.style.description}`,
     '',
     `Colors (light${layers.dark ? ' | dark' : ''}):`,

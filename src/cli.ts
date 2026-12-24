@@ -34,6 +34,9 @@ With a command it works on the project in the current directory:
 
   kaava-mcp init --brand <color> [brief options] [--targets css,design-md,preview] [--out kaava]
       Create kaava.json and write the outputs. --overwrite replaces an existing system.
+  kaava-mcp import <stylesheet>... [--fix-contrast] [--write] [--overwrite]
+      Turn the CSS variables a project already has into a system. Only reports until --write is given.
+      Also takes --brand, --style, --name and --description.
   kaava-mcp update [brief options] [--set <token>=<value>]... [--unset <token>]...
       Change the brief or override single tokens. Regenerates the outputs.
   kaava-mcp emit <target>... [--out <dir>] [--overwrite]
@@ -96,6 +99,15 @@ const COMMON_OPTIONS = {
 
 const COMMAND_OPTIONS: Record<string, Options> = {
   init: { ...BRIEF_OPTIONS, targets: { type: 'string' }, out: { type: 'string' }, overwrite: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
+  import: {
+    brand: { type: 'string' },
+    style: { type: 'string' },
+    name: { type: 'string' },
+    description: { type: 'string' },
+    'fix-contrast': { type: 'boolean' },
+    write: { type: 'boolean' },
+    overwrite: { type: 'boolean' },
+  },
   update: { ...BRIEF_OPTIONS, set: { type: 'string', multiple: true }, unset: { type: 'string', multiple: true }, 'dry-run': { type: 'boolean' } },
   emit: { out: { type: 'string' }, overwrite: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
   tokens: { mode: { type: 'string' } },
@@ -170,6 +182,7 @@ function targetsFrom(raw: string[]): string[] {
 
 const TOOL_COMMANDS: Record<string, string> = {
   kaava_create_system: 'kaava-mcp init',
+  kaava_import_system: 'kaava-mcp import',
   kaava_update_system: 'kaava-mcp update',
   kaava_get_tokens: 'kaava-mcp tokens',
   kaava_emit: 'kaava-mcp emit',
@@ -184,6 +197,11 @@ function inCliTerms(text: string): string {
     .replace(/kaava_[a-z_]+/g, (tool) => TOOL_COMMANDS[tool] ?? tool)
     .replace(/\b([Cc])all (?=kaava-mcp )/g, (_, c: string) => (c === 'C' ? 'Run ' : 'run '))
     .replaceAll('overwrite: true', '--overwrite')
+    .replaceAll('fixContrast: true', '--fix-contrast')
+    .replaceAll('write: true', '--write')
+    .replaceAll('Pass brandColor', 'Pass --brand')
+    .replaceAll('Turn on darkMode', 'Use kaava-mcp update --dark')
+    .replace(/(kaava-mcp emit) with (\[[^\]]*\])/g, (_, command: string, targets: string) => `${command} ${(JSON.parse(targets) as string[]).join(' ')}`)
     .replaceAll('mode: "dark"', '--mode dark')
     .replaceAll('a different outDir', 'a different --out directory')
     .replaceAll('Tell the user to open', 'Open');
@@ -258,6 +276,14 @@ async function run(argv: string[], io: CliIO): Promise<number> {
       calls.push({ tool: 'kaava_create_system', args: { ...brief, overwrite: values.overwrite, dryRun }, show: dryRun ? undefined : withoutNextStep });
       // A dry run leaves no kaava.json for the emit step to read.
       if (!dryRun) calls.push({ tool: 'kaava_emit', args: { targets, outDir: values.out, overwrite: values.overwrite } });
+      break;
+    }
+    case 'import': {
+      if (positionals.length === 0) throw new UsageError('import needs the stylesheet that defines the theme: kaava-mcp import src/index.css');
+      calls.push({
+        tool: 'kaava_import_system',
+        args: { files: positionals, ...briefFrom(values), fixContrast: values['fix-contrast'], write: values.write, overwrite: values.overwrite },
+      });
       break;
     }
     case 'update': {

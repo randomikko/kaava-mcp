@@ -75,15 +75,17 @@ function destructive(danger: ColorValue, surfaces: string[], dark: boolean): Col
   return candidate;
 }
 
-function colorBlock(scope: Flat[], dark: boolean, indent: string): string[] {
+function colorBlock(system: KaavaSystem, scope: Flat[], dark: boolean, indent: string): string[] {
   const resolve = (role: string): ColorValue => {
     const token = resolveToken(role, scope);
     if (token.$type !== 'color') throw new Error(`Token "${role}" is not a color`);
     return token.$value as ColorValue;
   };
+  // A danger color someone set, or imported from a theme of theirs, is theirs to decide.
+  const chosen = ['color.danger', `${dark ? 'dark' : 'light'}:color.danger`].some((key) => system.overrides?.[key] !== undefined);
   const surfaces = ['color.bg', 'color.surface'].map((role) => resolve(role).hex);
   return SHADCN_COLORS.map(([variable, role]) => {
-    const value = variable === 'destructive' ? destructive(resolve(role), surfaces, dark) : resolve(role);
+    const value = variable === 'destructive' && !chosen ? destructive(resolve(role), surfaces, dark) : resolve(role);
     return `${indent}--${variable}: ${oklchCss(value)};`;
   });
 }
@@ -127,11 +129,11 @@ export function emitShadcn(system: KaavaSystem, layers: Layers): string {
     ':root {',
     '  color-scheme: light;',
     `  --radius: ${baseRadius(layers)};`,
-    ...colorBlock(lightScope, false, '  '),
+    ...colorBlock(system, lightScope, false, '  '),
     '}',
     '',
     ...(darkScope
-      ? [':root[data-theme="dark"],', '.dark {', '  color-scheme: dark;', ...colorBlock(darkScope, true, '  '), '}', '']
+      ? [':root[data-theme="dark"],', '.dark {', '  color-scheme: dark;', ...colorBlock(system, darkScope, true, '  '), '}', '']
       : []),
     '@theme inline {',
     '  --radius-sm: calc(var(--radius) * 0.6);',
