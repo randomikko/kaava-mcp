@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.0](https://github.com/randomikko/kaava-mcp/compare/v0.4.0...v0.5.0) (2026-12-25)
+
+
+### Features
+
+* import design token files ([586546c](https://github.com/randomikko/kaava-mcp/commit/586546c784d95b9e2d52b506d1c0e526640ea81f))
+* import design token files ([65593a9](https://github.com/randomikko/kaava-mcp/commit/65593a9398275c5cfcdadffc9abb016d30f8622b))
+
+
+### Bug Fixes
+
+* get past a corner or type size without a unit when importing ([1afc86d](https://github.com/randomikko/kaava-mcp/commit/1afc86d75e6a5f752c55d1da7d7aa0d1fdecf6dc))
+
 ## [0.4.0](https://github.com/randomikko/kaava-mcp/compare/v0.3.0...v0.4.0) (2026-12-24)
 
 

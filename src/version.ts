@@ -1,2 +1,2 @@
 /** Kept in sync with package.json by a test, and bumped by release-please. */
-export const VERSION = '0.4.0'; // x-release-please-version
+export const VERSION = '0.5.0'; // x-release-please-version
