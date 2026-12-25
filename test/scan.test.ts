@@ -140,6 +140,8 @@ describe('scan: suggestions follow what the project emits', () => {
     [['css'], ['bg-[#4f46e5] -> bg-[var(--color-primary)]', 'text-[13px] -> text-[length:var(--font-size-sm)]', '#28292d -> var(--color-fg)']],
     [['tailwind'], ['bg-[#4f46e5] -> bg-primary', 'text-[13px] -> text-sm', '#28292d -> var(--color-fg)']],
     [['shadcn'], ['bg-[#4f46e5] -> bg-primary', '#28292d -> var(--foreground)']],
+    [['mui'], ['bg-[#4f46e5] -> bg-[var(--mui-palette-primary-main)]', '#28292d -> var(--mui-palette-text-primary)']],
+    [['mui', 'css'], ['bg-[#4f46e5] -> bg-[var(--color-primary)]', 'text-[13px] -> text-[length:var(--font-size-sm)]', '#28292d -> var(--color-fg)']],
     [[], ['bg-[#4f46e5] -> bg-[var(--color-primary)]', 'text-[13px] -> text-[length:var(--font-size-sm)]', '#28292d -> var(--color-fg)']],
   ])('%j', (targets, expected) => {
     expect(scan('a.tsx', code, targets)).toEqual(expected);

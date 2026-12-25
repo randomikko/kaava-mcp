@@ -1,5 +1,6 @@
 import { converter } from 'culori';
 import { SOLID_ROLES } from './audit.js';
+import { MUI_COLORS, muiVar } from './emit/mui.js';
 import { SHADCN_COLORS } from './emit/shadcn.js';
 import { cssVar, tailwindVar } from './emit/names.js';
 import { readCssColor } from './engine/color.js';
@@ -63,15 +64,20 @@ function vocabulary(targets: readonly EmitTarget[], layers: Layers): Vocabulary 
   const tailwind = targets.includes('tailwind');
   const properties = targets.includes('css') || targets.includes('scss');
   const shadcn = targets.includes('shadcn');
+  const mui = targets.includes('mui');
   const shadcnName = (path: string): string | undefined => SHADCN_COLORS.find(([, role]) => role === path)?.[0];
-  // shadcn.css alone holds colors and one radius; there is no token to suggest for the rest.
-  const colorsOnly = shadcn && !tailwind && !properties;
+  const muiName = (path: string): string | undefined => {
+    const entry = MUI_COLORS.find(([, role]) => role === path)?.[0];
+    return entry && muiVar(entry);
+  };
+  // A component library's theme alone names colors and one radius; there is no token to suggest for the rest.
+  const colorsOnly = (shadcn || mui) && !tailwind && !properties;
 
   const css = (path: string): string | undefined => {
-    if (properties || (!tailwind && !shadcn)) return `var(${cssVar(path)})`;
+    if (properties || (!tailwind && !shadcn && !mui)) return `var(${cssVar(path)})`;
     if (!tailwind) {
-      const name = shadcnName(path);
-      return name && `var(--${name})`;
+      const name = shadcn ? shadcnName(path) && `--${shadcnName(path)}` : muiName(path);
+      return name && `var(${name})`;
     }
     const variable = tailwindVar(path);
     return variable ? `var(${variable})` : `calc(var(--spacing) * ${path.split('.')[1]})`;
@@ -92,6 +98,7 @@ function vocabulary(targets: readonly EmitTarget[], layers: Layers): Vocabulary 
     if (tailwind) declared.add(tailwindVar(path) ?? '--spacing');
   }
   if (shadcn) for (const [name] of SHADCN_COLORS) declared.add(`--${name}`).add(`--color-${name}`);
+  if (mui) for (const [entry] of MUI_COLORS) declared.add(muiVar(entry));
   return {
     kinds: new Set(colorsOnly ? ['color'] : SCAN_KINDS),
     css,
@@ -580,7 +587,7 @@ export function scanReport(files: ScannedFile[], kinds: ReadonlySet<ScanKind>, l
   const all = hits.flatMap((f) => f.findings);
   const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
   const checked = plural(files.length, 'file');
-  const note = kinds.size < SCAN_KINDS.length ? ['Only colors were checked: shadcn.css has no tokens for type, spacing or shadows. Emit "tailwind" or "css" as well to check those.'] : [];
+  const note = kinds.size < SCAN_KINDS.length ? ['Only colors were checked: the emitted theme has no tokens to suggest for type, spacing or shadows. Emit "tailwind" or "css" as well to check those.'] : [];
   if (all.length === 0) return [`No hard-coded values in ${checked}.`, ...note].join('\n');
 
   const counts = SCAN_KINDS.map((k) => [k, all.filter((f) => f.kind === k).length] as const).filter(([, n]) => n > 0);
