@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0](https://github.com/randomikko/kaava-mcp/compare/v0.5.0...v0.6.0) (2026-12-25)
+
+
+### Features
+
+* emit an MUI theme ([dd19fb4](https://github.com/randomikko/kaava-mcp/commit/dd19fb4b42ca9e95ee0f41116cda444c2b8be2a7))
+* emit an MUI theme ([5d4e31b](https://github.com/randomikko/kaava-mcp/commit/5d4e31b14d3896651f4cffec8ebe791e2bae5ec6))
+
 ## [0.5.0](https://github.com/randomikko/kaava-mcp/compare/v0.4.0...v0.5.0) (2026-12-25)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "kaava-mcp",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "MCP server that generates a complete, accessible design system from a short brief and emits it as CSS, Tailwind, shadcn/ui, MUI, SCSS, TypeScript and DTCG tokens.",
   "type": "module",
   "bin": {
