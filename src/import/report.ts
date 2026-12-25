@@ -1,7 +1,7 @@
 import { SOLID_ROLES } from '../audit.js';
 import type { ContrastProblem, ImportResult } from './index.js';
 
-const FORMAT = { shadcn: 'a shadcn/ui theme', tailwind: 'a Tailwind v4 theme', css: 'CSS variables' } as const;
+const FORMAT = { shadcn: 'a shadcn/ui theme', tailwind: 'a Tailwind v4 theme', css: 'CSS variables', tokens: '' } as const;
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -43,7 +43,7 @@ export function importReport(result: ImportResult, files: string[]): string {
   });
 
   return [
-    `Read ${files.join(', ')}: ${plural(result.count, 'variable')}, ${FORMAT[result.format]}, ${result.modes.join(' and ')}.`,
+    `Read ${files.join(', ')}: ${result.format === 'tokens' ? plural(result.count, 'design token') : `${plural(result.count, 'variable')}, ${FORMAT[result.format]}`}, ${result.modes.join(' and ')}.`,
     `Brand color: ${result.brief.brandColor}${result.brief.accent === result.brief.brandColor ? '. The theme has no accent color, so accent uses it too.' : `. Accent: ${result.brief.accent}`}`,
     ...result.notes.map((n) => `Note: ${n}`),
     '',

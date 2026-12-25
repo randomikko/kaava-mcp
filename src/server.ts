@@ -26,6 +26,7 @@ import {
 } from './project.js';
 import { importTheme } from './import/index.js';
 import { importReport } from './import/report.js';
+import { resolverFiles, TOKEN_FILE } from './import/tokens.js';
 import { createScanner, CSS_FILE, isScannable, scanReport } from './scan.js';
 import { readSources, type SourceFile } from './sources.js';
 import { briefSchema, briefShape, EMIT_TARGETS, type Brief, type EmitTarget } from './schema.js';
@@ -38,7 +39,7 @@ const INSTRUCTIONS = `Kaava generates and maintains a project's design system.
 You supply the brand color and pick a style; Kaava computes the full token set deterministically: OKLCH color ramps, semantic light/dark roles that are contrast-checked, type scale, spacing, radii, shadows, motion.
 
 Typical flow:
-1. kaava_create_system with a brief -> writes kaava.json (the source of truth) in the project root. If the project already has a theme in CSS variables, use kaava_import_system on that stylesheet instead, so its colors, fonts and corners are kept.
+1. kaava_create_system with a brief -> writes kaava.json (the source of truth) in the project root. If the project already has a theme in CSS variables or design token files, use kaava_import_system on those instead, so its colors, fonts and corners are kept.
 2. kaava_emit -> writes tokens for the project's stack (css, tailwind, shadcn, scss, ts, dtcg) and DESIGN.md with usage rules.
 3. Read DESIGN.md (or kaava_get_tokens) before writing UI, and use tokens instead of hard-coded values.
 4. kaava_update_system to adjust the brief or override single tokens; previously emitted files are regenerated.
@@ -195,9 +196,9 @@ export function createServer(options: ServerOptions = {}): McpServer {
     {
       title: 'Import an existing theme',
       description:
-        'Turn the CSS variables a project already has into a design system: a shadcn/ui theme, a Tailwind v4 @theme, or custom properties on :root with a dark theme under .dark, [data-theme="dark"] or prefers-color-scheme. Colors, color scales, fonts, type sizes and corner radii are kept exactly; roles the theme lacks are chosen to fit them. Returns what was carried over, what was not and why, and which of the existing colors fail contrast. Writes nothing unless write is true: show the user the report first.',
+        'Turn the theme a project already has into a design system. Reads CSS variables (a shadcn/ui theme, a Tailwind v4 @theme, or custom properties on :root with a dark theme under .dark, [data-theme="dark"] or prefers-color-scheme) and design token files (DTCG .tokens.json and resolver files, Figma exports, Tokens Studio, Style Dictionary). Colors, color scales, fonts, type sizes and corner radii are kept exactly; roles the theme lacks are chosen to fit them. Returns what was carried over, what was not and why, and which of the existing colors fail contrast. Writes nothing unless write is true: show the user the report first.',
       inputSchema: {
-        files: z.array(z.string()).min(1).describe('Stylesheets that define the theme, relative to the project root, in the order they load, e.g. ["src/index.css"].'),
+        files: z.array(z.string()).min(1).describe('Stylesheets or token files that define the theme, relative to the project root, in the order they load, e.g. ["src/index.css"] or ["tokens/base.json", "tokens/light.json", "tokens/dark.json"]. For a resolver file, name only that one.'),
         brandColor: briefShape.brandColor.optional().describe('Use this as the brand color instead of the one found, or when none was found.'),
         name: briefShape.name,
         description: briefShape.description,
@@ -217,8 +218,17 @@ export function createServer(options: ServerOptions = {}): McpServer {
       }
       // One at a time: the order they load in decides which declaration wins.
       const sources = new Map<string, SourceFile>();
-      for (const file of files) for (const source of await readSources(root, (f) => CSS_FILE.test(f), [file])) sources.set(source.file, source);
-      if (!sources.size) throw new Error(`Nothing to import from ${files.join(', ')}: no stylesheet there that Kaava did not generate itself.`);
+      const add = async (file: string): Promise<SourceFile[]> => {
+        // In a folder, only what is named as tokens: other JSON there is configuration.
+        const accepts = (f: string): boolean => CSS_FILE.test(f) || (TOKEN_FILE.test(f) && (TOKEN_FILE.test(file) || /token/i.test(`${file}/${f}`)));
+        const found = await readSources(root, accepts, [file]);
+        for (const source of found) sources.set(source.file, source);
+        return found;
+      };
+      for (const file of files) {
+        for (const source of await add(file)) if (TOKEN_FILE.test(source.file)) for (const part of resolverFiles(source)) await add(part);
+      }
+      if (!sources.size) throw new Error(`Nothing to import from ${files.join(', ')}: no stylesheet or token file under 1 MB there that Kaava did not generate itself.`);
 
       const result = importTheme([...sources.values()], options);
       const report = importReport(result, [...sources.keys()]);
@@ -230,7 +240,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       const outputs = await planOutputs(root, system, system.emit);
       const file = await writeProjectFile(root, SYSTEM_FILE, serializeSystem(system));
       const regenerated = await writeAll(root, outputs);
-      const target = { shadcn: 'shadcn', tailwind: 'tailwind', css: 'css' }[result.format];
+      const target = { shadcn: 'shadcn', tailwind: 'tailwind', css: 'css', tokens: 'css' }[result.format];
       return [
         `Created ${file}`,
         '',
@@ -239,7 +249,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
         ...(regenerated.length ? [`Regenerated ${regenerated.length} emitted file(s) in ${system.emit!.outDir}/.`] : [`Next: call kaava_emit with ["${target}", "design-md", "preview"].`]),
         result.format === 'shadcn'
           ? 'The emitted theme uses the same variable names, so components keep working once the old blocks are deleted.'
-          : 'The emitted file names its variables after the tokens above (color.bg is --color-bg). Keep the old stylesheet until the code uses the new names.',
+          : `The emitted file names its variables after the tokens above (color.bg is --color-bg). Keep the old ${result.format === 'tokens' ? 'token files' : 'stylesheet'} until the code uses the new names.${result.format === 'tokens' ? ' The dtcg target writes token files again.' : ''}`,
       ].join('\n');
     },
   );
@@ -521,7 +531,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
               .filter((s) => s.id !== DEFAULT_STYLE_ID)
               .map((s) => `${s.id} (${s.description.split(':')[0]!.toLowerCase()})`)
               .join(', ')}.
-3. If the project already defines a theme in CSS variables, call kaava_import_system on that stylesheet, show me the report, and write it once I agree. Otherwise call kaava_create_system. Read the contrast report; if anything fails, adjust and say what you changed.
+3. If the project already defines a theme in CSS variables or design token files, call kaava_import_system on them, show me the report, and write it once I agree. Otherwise call kaava_create_system. Read the contrast report; if anything fails, adjust and say what you changed.
 4. Call kaava_emit with the targets that match the stack, always including "design-md".
 5. Wire it in: import the emitted file at the app entry, and add a line to CLAUDE.md / AGENTS.md pointing at DESIGN.md.
 6. If the project already has UI code, run kaava_scan and tell me how many hard-coded values it found; replace them only if I ask.

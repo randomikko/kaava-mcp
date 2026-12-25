@@ -6,11 +6,12 @@ import { SPACE_UNIT } from '../engine/scales.js';
 import type { Brief } from '../schema.js';
 import { getStyle, TYPE_STEPS, type StyleId } from '../style.js';
 import { aliasPath, colorCss, isAlias, resolveToken, type ColorValue, type Dimension } from '../tokens.js';
-import { emptyTheme, readColor, readQuantity, readTheme, ThemeView, Unreadable, type Mode, type Quantity } from './css.js';
+import { emptyTheme, readColor, readQuantity, readTheme, ThemeView, Unreadable, type Mode, type Quantity, type ThemeVars } from './css.js';
+import { readTokens, TOKEN_FILE, type TokenNames } from './tokens.js';
 import { colorRole, fontFamily, isChannel, quantityToken, rampFor, rampStep, RAMP_STEP, sharedPrefix, SUBJECTS, topic, wordsOf } from './names.js';
 
 /**
- * Turns the variables of an existing theme into a brief and overrides. Values that were found are kept exactly;
+ * Turns the variables or design tokens of an existing theme into a brief and overrides. Values that were found are kept exactly;
  * what the theme does not define is chosen by Kaava to fit them, so every contrast failure left is one the
  * theme already had.
  */
@@ -26,8 +27,9 @@ export interface ImportOptions {
 }
 
 export interface Placement {
+  /** A CSS variable, or the path of a token from a token file. */
   variable: string;
-  /** Token path, e.g. `color.surface-muted`. */
+  /** Kaava's token path, e.g. `color.surface-muted`. */
   token: string;
   /** Values as the theme had them. Colors differ per mode; anything else has only `light`. */
   light?: string;
@@ -54,7 +56,7 @@ export interface ImportResult {
   brief: Brief;
   overrides: Record<string, string>;
   /** The kind of theme that was recognized. */
-  format: 'shadcn' | 'tailwind' | 'css';
+  format: 'shadcn' | 'tailwind' | 'css' | 'tokens';
   modes: Mode[];
   /** Variables read. */
   count: number;
@@ -85,6 +87,7 @@ const REASON = {
   invisible: 'fully transparent',
   faint: 'too close to the page color to be text',
   bold: 'too far from the page color to be a surface',
+  overlay: 'a see-through layer for hover, where Kaava has a color of its own',
 } as const;
 
 const toPx = (q: { value: number; unit: string }): number => (q.unit === 'rem' ? q.value * 16 : q.value);
@@ -101,13 +104,17 @@ class Importer {
   private readonly views: Partial<Record<Mode, ThemeView>>;
   private names: string[];
   private readonly shadcn: boolean;
+  private readonly skipped: number;
 
   constructor(
     views: Partial<Record<Mode, ThemeView>>,
     private readonly options: ImportOptions,
-    private readonly tailwind: boolean,
+    private readonly source: 'tailwind' | 'css' | 'tokens',
+    skipped: Map<string, string>,
   ) {
     this.views = views;
+    for (const [name, reason] of skipped) this.left.set(name, reason);
+    this.skipped = skipped.size;
     this.names = [...new Set(Object.values(views).flatMap((v) => v.names()))].filter((n) => !n.startsWith('--tw-'));
     const has = (n: string): boolean => this.names.includes(`--${n}`) || this.names.includes(`--color-${n}`);
     this.shadcn = has('background') && has('foreground') && (has('primary-foreground') || has('card-foreground') || has('muted-foreground'));
@@ -169,9 +176,9 @@ class Importer {
     return {
       brief,
       overrides: this.overrides,
-      format: this.shadcn ? 'shadcn' : this.tailwind ? 'tailwind' : 'css',
+      format: this.shadcn && this.source !== 'tokens' ? 'shadcn' : this.source,
       modes: this.modes,
-      count: this.names.length,
+      count: this.names.length + this.skipped,
       placed: [...this.placed.values()],
       unplaced: this.unplaced(),
       filled,
@@ -203,11 +210,16 @@ class Importer {
         continue;
       }
       if (isChannel(words) && known.has(words.slice(0, -1).join('-'))) continue;
-      const reading = colorRole(words);
+      let reading = colorRole(words);
+      // `bg-primary` next to `bg-secondary` is the main background, not the brand's.
+      const page = colors.get(name)!.light;
+      if (reading === 'primary' && words.length > 1 && words.includes('primary') && page && !chromatic(page) && page.components[0] > 0.93) reading = 'bg';
       if (reading) {
         // Short names first; among equals the one that says it in Kaava's own words, or names the input it outlines.
         const literal = SUBJECTS.some((s) => words.includes(s)) || words.some((w) => /^(?:input|control|body|page)$/.test(w));
-        candidates.push({ name, reading, rank: 2 + words.length - (literal ? 1.5 : 0) });
+        const nearly = literal ? 1.5 : reading.startsWith('fg') && words.includes('surface') ? 1 : 0;
+        // Next to a `default`, "neutral" is a status color of its own.
+        candidates.push({ name, reading, rank: 2 + words.length - nearly + (words.includes('neutral') ? 2 : 0) });
         continue;
       }
       const step = rampStep(words);
@@ -250,12 +262,18 @@ class Importer {
 
   /** What an ambiguous name stands for, going by its color. */
   private settle(reading: string, value: ColorValue, mode: Mode): string | undefined {
-    const onPage = wcag(value.hex, this.bg(mode));
+    const onPage = wcag(this.solid(value, reading, mode).hex, this.bg(mode));
+    // "Surface" or "container" can also mean the strong fill.
+    const tinted = /^([a-z]+)-subtle$/.exec(reading)?.[1];
+    if (tinted && onPage >= 2.5) return this.roles[mode].has(tinted) ? undefined : tinted;
     if (reading === 'muted?') return onPage >= 3 ? 'fg-muted' : 'surface-muted';
+    // And "strong" text in a color can be the text on its strong fill.
+    const on = /^on-([a-z]+)-subtle$/.exec(reading)?.[1];
+    if (on && onPage < 3 && !this.roles[mode].has(`on-${on}`) && wcag(value.hex, this.roles[mode].get(on)?.color.hex ?? value.hex) >= 3) return `on-${on}`;
     const subject = /^(.*)-text\?$/.exec(reading)?.[1];
     if (!subject) return reading;
     // `--text-primary` in a grey is the main text, not the brand's.
-    if (subject === 'primary' && !chromatic(value) && onPage >= 7 && !this.roles[mode].has('fg')) return 'fg';
+    if (subject === 'primary' && onPage >= (chromatic(value) ? 15 : 7) && !this.roles[mode].has('fg')) return 'fg';
     if (onPage >= 3) return `${subject}-text`;
     const fill = this.roles[mode].get(subject)?.color.hex;
     return fill && wcag(value.hex, fill) >= 3 ? `on-${subject}` : undefined;
@@ -270,6 +288,10 @@ class Importer {
     }
     if (Object.values(values).every((v) => v.alpha === 0)) {
       this.left.set(name, REASON.invisible);
+      return;
+    }
+    if (role.endsWith('-hover') && Object.values(values).every((v) => (v.alpha ?? 1) < 0.5)) {
+      this.left.set(name, REASON.overlay);
       return;
     }
     // The value has to fit the name: text that is barely there is a tint, and a surface that stands out is a button.
@@ -331,7 +353,7 @@ class Importer {
     if (!brand) {
       const vivid = [...colors].flatMap(([name, v]) => (v[main] && v[main].components[1] > 0.08 ? [`${name} (${v[main].hex})`] : [])).slice(0, 8);
       throw new Error(
-        `Found ${this.names.length} variables but none that is clearly the brand color (looked for names such as "primary", "brand" or "accent"). Pass brandColor to say which it is.${vivid.length ? ` Colors in these files: ${vivid.join(', ')}.` : ''}`,
+        `Found ${this.names.length} variable${this.names.length === 1 ? '' : 's'} but none that is clearly the brand color (looked for names such as "primary", "brand" or "accent"). Pass brandColor to say which it is.${vivid.length ? ` Colors in these files: ${vivid.join(', ')}.` : ''}`,
       );
     }
     // A brand color that was asked for replaces the one in the files.
@@ -424,7 +446,10 @@ class Importer {
       }
       const value = (text.light ?? text.dark)!;
       const family = fontFamily(words);
-      const q = readQuantity(value);
+      const read = readQuantity(value);
+      // Design tools leave the unit out where CSS cannot.
+      const bare = this.source === 'tokens' && read && !read.unit && read.value && /^(?:radius|font\.size|border)/.test(quantityToken(name, words, 'px') ?? '');
+      const q: Quantity | undefined = bare ? { ...read, unit: 'px' } : read;
       if (family && !q && !/^(?:inherit|initial|unset|)$/.test(value)) {
         const stack = value.replace(/\s+/g, ' ');
         const other = this.placed.get(sources[family] ?? '');
@@ -447,7 +472,8 @@ class Importer {
       }
       // An `em` depends on where it is used, so only letter-spacing can be one.
       const tracking = token.startsWith('font.tracking');
-      if ((q.unit === 'em' && !tracking) || (q.value < 0 && !tracking)) this.left.set(name, REASON.value);
+      const unitless = !q.unit && q.value !== 0 && /^(?:radius|font\.size|border)/.test(token);
+      if (unitless || (q.unit === 'em' && !tracking) || (q.value < 0 && !tracking)) this.left.set(name, REASON.value);
       else if (found.has(token)) {
         if (quote(found.get(token)!.q) !== quote(q)) this.left.set(name, `${found.get(token)!.name} already sets ${token}, to another value`);
       } else found.set(token, { name, q });
@@ -699,18 +725,39 @@ function nearest(from: string, passes: (hex: string) => boolean): ColorValue | u
 
 const rampsHave = (ramps: Map<string, unknown>, ramp: string): boolean => [...ramps.keys()].some((stem) => rampFor(stem) === ramp);
 
-/** Work out a brief and overrides from the stylesheets that define a project's theme. */
+/** Work out a brief and overrides from the stylesheets or token files that define a project's theme. */
 export function importTheme(files: { file: string; text: string }[], options: ImportOptions = {}): ImportResult {
   const theme = emptyTheme();
-  for (const { file, text } of files) readTheme(text, theme, !/\.css$/i.test(file));
+  for (const { file, text } of files) if (!TOKEN_FILE.test(file)) readTheme(text, theme, !/\.css$/i.test(file));
+  const tokenFiles = files.filter((f) => TOKEN_FILE.test(f.file));
+  if (!tokenFiles.length) return fromVariables(theme, files, options);
 
-  const notes: string[] = [];
+  const names = readTokens(tokenFiles, theme);
+  // People know their tokens by path, not by the variable they stood in for here.
+  const say = (text: string): string => text.replace(/--[\w-]+/g, (name) => names.labels.get(name) ?? name);
+  const tell = (text: string): string => say(text).replace(/\b([Vv])ariable(s?)\b/g, (_, v: string, s: string) => `${v === 'V' ? 'T' : 't'}oken${s}`);
+  try {
+    const result = fromVariables(theme, files, options, names);
+    return {
+      ...result,
+      placed: result.placed.map((p) => ({ ...p, variable: say(p.variable) })),
+      unplaced: result.unplaced.map((u) => ({ variables: u.variables.map(say), reason: say(u.reason) })),
+      notes: result.notes.map(tell),
+    };
+  } catch (err) {
+    throw err instanceof Error ? new Error(tell(err.message)) : err;
+  }
+}
+
+function fromVariables(theme: ThemeVars, files: { file: string; text: string }[], options: ImportOptions, tokens?: TokenNames): ImportResult {
+  const notes: string[] = [...(tokens?.notes ?? [])];
   let { root, light, dark } = theme;
   if (root.size + light.size + dark.size === 0) {
     // Nothing for the page itself: a file with one named theme can still only mean that one.
     const named = [...theme.named];
     if (named.length !== 1) {
       const where = files.map((f) => f.file).join(', ');
+      if (tokens) throw new Error(`No design tokens with a value of their own in ${where}. Kaava reads the DTCG format ("$value"), and "value" as Style Dictionary and Tokens Studio write it.`);
       if (named.length) throw new Error(`${where} defines ${named.length} named themes (${named.map(([n]) => n).join(', ')}) and no default one. Import a file that sets one theme on :root.`);
       const elsewhere = theme.imports.length ? ` It imports ${theme.imports.join(', ')}; try that.` : '';
       throw new Error(`No theme variables in ${where}. Kaava reads custom properties set on :root, html, @theme or a dark-mode selector.${elsewhere}`);
@@ -739,7 +786,7 @@ export function importTheme(files: { file: string; text: string }[], options: Im
   if (unread.length) notes.push(`Not read, though imported: ${unread.join(', ')}. Name them too if they hold variables.`);
 
   const tailwind = files.some((f) => /@theme\b|@import\s+["']tailwindcss/.test(f.text));
-  const result = new Importer(views, options, tailwind).run();
+  const result = new Importer(views, options, tokens ? 'tokens' : tailwind ? 'tailwind' : 'css', tokens?.skipped ?? new Map()).run();
   return { ...result, notes: [...result.notes, ...notes] };
 }
 
