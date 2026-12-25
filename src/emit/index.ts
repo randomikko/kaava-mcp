@@ -2,6 +2,7 @@ import { layersOf, type KaavaSystem } from '../engine/resolve.js';
 import type { EmitTarget } from '../schema.js';
 import { emitCss, emitScss, emitTailwind } from './css.js';
 import { emitDesignMd } from './designMd.js';
+import { emitMui } from './mui.js';
 import { HEADER } from './names.js';
 import { emitPreview } from './preview.js';
 import { emitShadcn } from './shadcn.js';
@@ -26,6 +27,9 @@ export function renderTargets(system: KaavaSystem, targets: readonly EmitTarget[
         break;
       case 'shadcn':
         files.push({ file: 'shadcn.css', content: emitShadcn(system, layers) });
+        break;
+      case 'mui':
+        files.push({ file: 'mui.ts', content: emitMui(system, layers) });
         break;
       case 'scss':
         files.push({ file: '_tokens.scss', content: emitScss(system, layers) });

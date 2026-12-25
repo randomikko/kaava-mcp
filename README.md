@@ -19,9 +19,9 @@ Agents are good at taste and bad at color math. Left alone they invent a new sha
 - **A style supplies the character**: ramp shape, typography, spacing rhythm, corners, elevation and motion, authored by a person and stored as a file.
 - **Kaava supplies the formula**: OKLCH color ramps, light and dark semantic roles that are contrast-checked, a modular type scale, spacing, radii, shadows and motion. Deterministic: the same brief always produces the same system.
 
-The result is one `kaava.json` in your repo, emitted as CSS variables, a Tailwind v4 theme, a shadcn/ui theme, SCSS, TypeScript, W3C design tokens, and a `DESIGN.md` that tells the next agent session how to use it.
+The result is one `kaava.json` in your repo, emitted as CSS variables, a Tailwind v4 theme, a shadcn/ui theme, a MUI theme, SCSS, TypeScript, W3C design tokens, and a `DESIGN.md` that tells the next agent session how to use it.
 
-**Works with:** [Tailwind CSS v4](https://tailwindcss.com/docs/theme) · [shadcn/ui](https://ui.shadcn.com/docs/theming) · [CSS custom properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Using_CSS_custom_properties) · [Sass](https://sass-lang.com) · [TypeScript](https://www.typescriptlang.org) · [W3C design tokens](https://www.designtokens.org/) (Figma plugins, [Style Dictionary](https://styledictionary.com)) · [DESIGN.md](https://github.com/google-labs-code/design.md). Details in [Output formats](#output-formats).
+**Works with:** [Tailwind CSS v4](https://tailwindcss.com/docs/theme) · [shadcn/ui](https://ui.shadcn.com/docs/theming) · [MUI](https://mui.com/material-ui/customization/theming/) · [CSS custom properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Using_CSS_custom_properties) · [Sass](https://sass-lang.com) · [TypeScript](https://www.typescriptlang.org) · [W3C design tokens](https://www.designtokens.org/) (Figma plugins, [Style Dictionary](https://styledictionary.com)) · [DESIGN.md](https://github.com/google-labs-code/design.md). Details in [Output formats](#output-formats).
 
 No API keys, no network calls, no LLM inside the server.
 
@@ -87,7 +87,7 @@ That writes `kaava.json` plus `tokens.css`, `DESIGN.md` and `preview.html` into 
 | `init --brand <color> [brief options]` | Create the system and write the outputs. `--targets tailwind,design-md` and `--out src/styles` choose what goes where. |
 | `import <file>... [--fix-contrast] [--write]` | Turn [the theme you have](#importing-an-existing-theme) into a system. Only reports until you add `--write`. |
 | `update [brief options] [--set <token>=<value>] [--unset <token>]` | Change the brief or override single tokens. Regenerates the outputs. |
-| `emit <target>...` | Write more outputs: `css`, `tailwind`, `shadcn`, `scss`, `ts`, `dtcg`, `design-md`, `preview`. |
+| `emit <target>...` | Write more outputs: `css`, `tailwind`, `shadcn`, `mui`, `scss`, `ts`, `dtcg`, `design-md`, `preview`. |
 | `tokens [<path>]` | List token groups, or the tokens under a path such as `color` or `font.size`. |
 | `audit` | Accessibility audit. Exits 1 when something fails, so it can gate CI. |
 | `contrast <foreground> <background>` | Check two colors or tokens. Exits 1 when the pair fails. |
@@ -106,7 +106,7 @@ Without a command, `kaava-mcp` runs as the MCP server.
 | `kaava_import_system` | Existing CSS variables or token files → design system. Reports what it keeps, what it cannot place and which colors fail contrast; saves only when told to. |
 | `kaava_update_system` | Patch the brief, or override single tokens. Regenerates emitted files. |
 | `kaava_get_tokens` | Look up tokens by path (`color`, `font.size`, `palette.primary`, …). |
-| `kaava_emit` | Write `css`, `tailwind`, `shadcn`, `scss`, `ts`, `dtcg`, `design-md`, `preview` outputs. |
+| `kaava_emit` | Write `css`, `tailwind`, `shadcn`, `mui`, `scss`, `ts`, `dtcg`, `design-md`, `preview` outputs. |
 | `kaava_audit` | Accessibility audit against WCAG 2.2 AA: every promised color pairing (with APCA values), fill boundaries, status colors under color-vision deficiencies, target sizes. |
 | `kaava_check_contrast` | Check any two colors or tokens against WCAG 2.2; when the pair fails, get the nearest passing color and the system text colors that do pass. |
 | `kaava_scan` | Find hard-coded colors, font sizes, spacing, radii and shadows in the project's code, each with the token to use instead. Changes nothing. |
@@ -228,6 +228,7 @@ It matches patterns rather than running your code, so it misses values that are 
 | `css` | `tokens.css` | You use any framework, or none. Custom properties on `:root`; dark mode follows the OS, or force it with `data-theme="dark"` / `.dark`. |
 | `tailwind` | `tailwind.css` | You use [Tailwind v4](https://tailwindcss.com/docs/theme). `@theme` variables in Tailwind's namespaces, so you get `bg-surface`, `text-fg-muted`, `rounded-control`, `p-inset`. |
 | `shadcn` | `shadcn.css` | You use [shadcn/ui](https://ui.shadcn.com/docs/theming). The `:root`, `.dark` and `@theme inline` blocks its components read (`--background`, `--primary`, `--ring`, `--radius`, charts, sidebar), in OKLCH. Run `npx shadcn@latest init`, then delete those blocks and the `@custom-variant dark` line from your main stylesheet and `@import` this file after the other imports (a light-only system keeps that line). |
+| `mui` | `mui.ts` | You use [MUI](https://mui.com/material-ui/customization/theming/) (`@mui/material` 6 or later). A `createTheme` theme with light and dark color schemes, type, corners, shadows and motion: pass it to `<ThemeProvider theme={theme}>` and render `<CssBaseline />`. Each color also has `text`, `subtle` and `onSubtle`, for `sx={{ color: 'primary.text' }}`. |
 | `scss` | `_tokens.scss` | You use [Sass](https://sass-lang.com). Sass variables plus the custom properties. |
 | `ts` | `tokens.ts` | You style from [TypeScript](https://www.typescriptlang.org): typed objects of resolved values for React, Vue, Svelte, React Native, charts. |
 | `dtcg` | `tokens.json`, `tokens.dark.json` | You feed design tools or a pipeline: the [W3C Design Tokens](https://www.designtokens.org/) format, read by Figma plugins and [Style Dictionary](https://styledictionary.com). |
@@ -238,16 +239,14 @@ Kaava emits the files and variables each system reads. It does not install or co
 
 The shadcn output is checked against a fresh `shadcn init` (CLI 4.24, Vite, Radix, Nova preset). Three contrast gaps come from the components rather than the theme: `variant="link"` buttons use the brand color as text, which a pale brand color cannot carry; inactive tabs use the text color at 60% opacity in light mode; and destructive buttons fall below 4.5:1 while hovered in dark mode.
 
+MUI uses one `main` per color both as a fill and as text, which a pale brand color cannot do. The MUI output keeps your exact color for fills and gives links, tabs, icons, checkboxes and text buttons the `text` shade instead. It is checked by rendering about 30 component types with MUI 6.5, 7.3 and 9.6 in Chromium, at rest and with buttons, links and rows hovered: text reaches 4.5:1, icons and field borders 3:1. MUI X components are not covered.
+
 ## Notes
 
 - Kaava writes only inside the project root: the workspace root your MCP client exposes, or the directory the server starts in. Every writing tool accepts `dryRun`, except `kaava_import_system`, which only reports unless you pass `write: true`.
 - `kaava.json` and the emitted files are generated. Change them through the tools; hand edits are overwritten on the next update.
 - `kaava_create_system` refuses to replace an existing system unless you pass `overwrite: true`.
 - `kaava_emit` never replaces a file it did not generate (your own `tokens.css`, say) unless you pass `overwrite: true`, and it does not follow symlinks out of the project.
-
-## Roadmap
-
-- A [MUI](https://mui.com/material-ui/customization/theming/) `createTheme` output.
 
 A component library is not planned: Kaava themes the one you use.
 
